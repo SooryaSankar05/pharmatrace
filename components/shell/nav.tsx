@@ -1,0 +1,53 @@
+"use client";
+
+import { ClipboardList, LayoutDashboard, ScrollText, ShieldCheck, type LucideIcon } from "lucide-react";
+import Link from "next/link";
+import { usePathname } from "next/navigation";
+import { cn } from "@/lib/utils";
+
+type Item = { href: string; label: string; icon: LucideIcon; admin?: boolean };
+
+export const NAV: Item[] = [
+  { href: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
+  { href: "/admin/pharmacists", label: "Pharmacists", icon: ShieldCheck, admin: true },
+  { href: "/admin/audit", label: "Audit log", icon: ScrollText, admin: true },
+];
+
+export function Nav({ isAdmin, onNavigate }: { isAdmin: boolean; onNavigate?: () => void }) {
+  const pathname = usePathname();
+  const items = NAV.filter((i) => !i.admin || isAdmin);
+  const main = items.filter((i) => !i.admin);
+  const admin = items.filter((i) => i.admin);
+  const link = (i: Item) => {
+    const active = pathname === i.href || pathname.startsWith(`${i.href}/`);
+    return (
+      <li key={i.href}>
+        <Link
+          href={i.href}
+          onClick={onNavigate}
+          aria-current={active ? "page" : undefined}
+          className={cn(
+            "flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium text-sidebar-foreground/85 transition-colors hover:bg-sidebar-accent hover:text-sidebar-accent-foreground",
+            active && "bg-sidebar-accent text-sidebar-accent-foreground",
+          )}
+        >
+          <i.icon className="size-4" aria-hidden />
+          {i.label}
+        </Link>
+      </li>
+    );
+  };
+  return (
+    <nav aria-label="Main" className="space-y-6">
+      <ul className="space-y-1">{main.map(link)}</ul>
+      {admin.length > 0 && (
+        <div>
+          <p className="mb-2 flex items-center gap-2 px-3 text-xs font-semibold tracking-wide text-sidebar-foreground/60 uppercase">
+            <ClipboardList className="size-3" aria-hidden /> Administration
+          </p>
+          <ul className="space-y-1">{admin.map(link)}</ul>
+        </div>
+      )}
+    </nav>
+  );
+}

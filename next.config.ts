@@ -1,8 +1,9 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
-  /* config options here */
   cacheComponents: true,
+  // Dev logging of server-action arguments would print passwords and clinical data to the terminal.
+  logging: { serverFunctions: false },
   partialPrefetching: true,
   turbopack: {
     rules: {
