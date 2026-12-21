@@ -1,3 +1,4 @@
+import type { TemporalStatus } from "@/lib/clinical/temporal";
 import { cn } from "@/lib/utils";
 
 export type Tone = "high" | "moderate" | "low" | "unknown";
@@ -19,3 +20,11 @@ export function StatusBadge({ tone, children, className }: { tone: Tone; childre
 }
 
 export const severityTone = (s: string): Tone => (s === "LIFE_THREATENING" || s === "SEVERE" ? "high" : s === "MODERATE" ? "moderate" : "low");
+
+/** Timing status: colour reflects how much the timing supports suspicion; always with a label. */
+export const TEMPORAL: Record<TemporalStatus, { tone: Tone; label: string }> = {
+  COMPATIBLE: { tone: "high", label: "Compatible" },
+  PARTLY_COMPATIBLE: { tone: "moderate", label: "Partly compatible" },
+  NOT_COMPATIBLE: { tone: "low", label: "Not compatible" },
+  UNKNOWN: { tone: "unknown", label: "Latency unknown" },
+};

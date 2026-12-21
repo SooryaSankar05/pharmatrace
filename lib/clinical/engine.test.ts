@@ -78,4 +78,13 @@ describe("evaluateCase – worked case", () => {
     expect(s.whoSuggestion.category).toBe("PROBABLE");
     expect(r2.ranking.suspects[0].contributorLabel).toBe("Probable contributor");
   });
+
+  it("surfaces a sourced condition as an alternative explanation (Naranjo Q5 / WHO-UMC)", async () => {
+    const withThyroid = { ...patient, conditions: [...patient.conditions, { name: "Hypothyroidism", conditionKey: "HYPOTHYROIDISM" }] };
+    const r2 = evaluateCase({ patient: withThyroid, meds, adr, kb, asOf: d("2026-03-20") });
+    expect(r2.alternatives.some((a) => a.kind === "CONDITION" && a.label === "Hypothyroidism")).toBe(true);
+    const simva = r2.suspects.find((x) => x.med.id === "simva")!;
+    expect(simva.naranjoPrefill.q5.answer).toBe("YES");
+    expect(simva.whoPrefill.NOT_EXPLAINED_BY_OTHER.value).toBe("UNMET");
+  });
 });

@@ -1,9 +1,10 @@
 import { describe, expect, it } from "vitest";
 import type { Evidence } from "../types";
+import { CONDITION_CAUSES } from "./causes";
 import { DRUGS } from "./drugs";
 import { INTERACTIONS } from "./interactions";
 import { LABELS } from "./labels";
-import { REACTIONS } from "./vocabulary";
+import { CONDITION_SYNONYMS, REACTIONS } from "./vocabulary";
 import { demoKnowledge } from ".";
 
 // Data-integrity guard: every demo fact must quote its source label verbatim.
@@ -19,6 +20,7 @@ const allEvidence: { where: string; e: Evidence }[] = [
     ...d.organFlags.map((f) => ({ where: `${d.key}/${f.organ}`, e: f.evidence })),
   ]),
   ...INTERACTIONS.flatMap((i) => i.evidence.map((e) => ({ where: `interaction ${i.id}`, e }))),
+  ...CONDITION_CAUSES.map((c) => ({ where: `cause ${JSON.stringify(c.trigger)}→${c.reactionKey}`, e: c.evidence })),
 ];
 
 describe("demo knowledge evidence", () => {
@@ -42,6 +44,11 @@ describe("demo knowledge evidence", () => {
       i.reactionKeys.forEach((k) => expect(reactionKeys.has(k), `${i.id}:${k}`).toBe(true));
     }
     DRUGS.forEach((d) => d.adverseEffects.forEach((a) => expect(reactionKeys.has(a.reactionKey), `${d.key}:${a.reactionKey}`).toBe(true)));
+    const conditionKeys = new Set(Object.keys(CONDITION_SYNONYMS));
+    CONDITION_CAUSES.forEach((c) => {
+      expect(reactionKeys.has(c.reactionKey), c.reactionKey).toBe(true);
+      if (c.trigger.kind === "CONDITION") expect(conditionKeys.has(c.trigger.conditionKey), c.trigger.conditionKey).toBe(true);
+    });
   });
 
   it("has unique interaction ids", () => {

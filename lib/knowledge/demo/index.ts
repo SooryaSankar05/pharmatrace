@@ -1,4 +1,5 @@
-import type { ConditionCause, DrugEntry, KnowledgeProvider, SourceRef } from "../types";
+import type { DrugEntry, KnowledgeProvider, SourceRef } from "../types";
+import { CONDITION_CAUSES } from "./causes";
 import { DRUGS } from "./drugs";
 import { INTERACTIONS } from "./interactions";
 import { CONDITION_SYNONYMS, REACTIONS } from "./vocabulary";
@@ -7,8 +8,6 @@ import { LABELS } from "./labels";
 const norm = (s: string) => s.trim().toLowerCase();
 const escape = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
-// Alternative-cause mappings (condition/lab → reaction) arrive with sourced data in Phase 4.
-const CONDITION_CAUSES: ConditionCause[] = [];
 
 export class DemoKnowledgeProvider implements KnowledgeProvider {
   readonly id = "demo";
