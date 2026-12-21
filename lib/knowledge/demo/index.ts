@@ -1,10 +1,11 @@
 import type { ConditionCause, DrugEntry, KnowledgeProvider, SourceRef } from "../types";
 import { DRUGS } from "./drugs";
 import { INTERACTIONS } from "./interactions";
-import { REACTIONS } from "./vocabulary";
+import { CONDITION_SYNONYMS, REACTIONS } from "./vocabulary";
 import { LABELS } from "./labels";
 
 const norm = (s: string) => s.trim().toLowerCase();
+const escape = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
 // Alternative-cause mappings (condition/lab → reaction) arrive with sourced data in Phase 4.
 const CONDITION_CAUSES: ConditionCause[] = [];
@@ -36,8 +37,16 @@ export class DemoKnowledgeProvider implements KnowledgeProvider {
     let best: { r: (typeof REACTIONS)[number]; len: number } | undefined;
     for (const r of REACTIONS)
       for (const s of r.synonyms)
-        if (new RegExp(`\\b${s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\b`).test(q) && s.length > (best?.len ?? 0)) best = { r, len: s.length };
+        if (new RegExp(`\\b${escape(s)}\\b`).test(q) && s.length > (best?.len ?? 0)) best = { r, len: s.length };
     return best?.r;
+  }
+
+  async matchCondition(text: string) {
+    const q = norm(text);
+    let best: { key: string; len: number } | undefined;
+    for (const [key, syns] of Object.entries(CONDITION_SYNONYMS))
+      for (const s of syns) if (new RegExp(`\\b${escape(s)}\\b`).test(q) && s.length > (best?.len ?? 0)) best = { key, len: s.length };
+    return best?.key;
   }
 
   async listInteractions() {

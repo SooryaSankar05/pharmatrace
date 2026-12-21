@@ -109,6 +109,8 @@ export interface KnowledgeProvider {
   listReactions(): Promise<ReactionTerm[]>;
   /** Map free-text reaction wording to a reaction term. */
   matchReaction(text: string): Promise<ReactionTerm | undefined>;
+  /** Map a free-text condition name to a condition key used by risk factors / alternative causes. */
+  matchCondition(text: string): Promise<string | undefined>;
   listInteractions(): Promise<InteractionEntry[]>;
   listConditionCauses(): Promise<ConditionCause[]>;
   getSource(key: string): Promise<SourceRef | undefined>;

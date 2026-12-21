@@ -94,3 +94,11 @@ export function prefillWhoUmc(x: { med: Med; adr: Adr; temporal: TemporalResult;
 }
 
 export const criteriaValues = (c: WhoCriteria) => Object.fromEntries(Object.entries(c).map(([k, x]) => [k, x.value])) as Record<WhoCriterionId, Tri>;
+
+/** Apply pharmacist overrides on top of the pre-fill; changed criteria are flagged for the audit log. */
+export function applyWhoOverrides(prefill: WhoCriteria, overrides: Partial<Record<WhoCriterionId, Tri>>): WhoCriteria {
+  const out = { ...prefill };
+  for (const [id, value] of Object.entries(overrides) as [WhoCriterionId, Tri][])
+    if (value && value !== prefill[id].value) out[id] = { value, source: "Pharmacist override", overridden: true };
+  return out;
+}

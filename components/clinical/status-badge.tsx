@@ -17,3 +17,5 @@ export function StatusBadge({ tone, children, className }: { tone: Tone; childre
     </span>
   );
 }
+
+export const severityTone = (s: string): Tone => (s === "LIFE_THREATENING" || s === "SEVERE" ? "high" : s === "MODERATE" ? "moderate" : "low");

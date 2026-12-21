@@ -1,6 +1,6 @@
 "use client";
 
-import { ClipboardList, LayoutDashboard, ScrollText, ShieldCheck, type LucideIcon } from "lucide-react";
+import { ClipboardList, FolderSearch, LayoutDashboard, ScrollText, ShieldCheck, Users, type LucideIcon } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { cn } from "@/lib/utils";
@@ -9,6 +9,8 @@ type Item = { href: string; label: string; icon: LucideIcon; admin?: boolean };
 
 export const NAV: Item[] = [
   { href: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
+  { href: "/patients", label: "Patients", icon: Users },
+  { href: "/investigations", label: "Investigations", icon: FolderSearch },
   { href: "/admin/pharmacists", label: "Pharmacists", icon: ShieldCheck, admin: true },
   { href: "/admin/audit", label: "Audit log", icon: ScrollText, admin: true },
 ];
