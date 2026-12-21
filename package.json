@@ -15,7 +15,8 @@
     "db:seed": "prisma db seed",
     "db:reset": "prisma migrate reset --force",
     "postinstall": "prisma generate",
-    "setup": "prisma migrate deploy && prisma db seed"
+    "setup": "prisma migrate deploy && prisma db seed",
+    "knowledge:fetch": "tsx scripts/fetch-labels.mts"
   },
   "dependencies": {
     "@hookform/resolvers": "^7.0.24",
