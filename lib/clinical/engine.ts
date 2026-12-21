@@ -36,7 +36,7 @@ const naranjoOverridesOf = (stored: unknown) =>
 const whoOverridesOf = (stored: unknown) =>
   Object.fromEntries(Object.entries((stored ?? {}) as Overridable).filter(([, v]) => v?.overridden).map(([k, v]) => [k, v.value])) as Partial<Record<WhoCriterionId, Tri>>;
 
-export function evaluateCase(x: { patient: PatientCtx; meds: Med[]; adr: Adr; kb: KnowledgeBundle; stored?: StoredAssessment[]; asOf?: Date }) {
+export function evaluateCase<M extends Med>(x: { patient: PatientCtx; meds: M[]; adr: Adr; kb: KnowledgeBundle; stored?: StoredAssessment[]; asOf?: Date }) {
   const { patient, meds, adr, kb } = x;
   const asOf = x.asOf ?? new Date();
   const renal = assessRenal(patient);
@@ -52,7 +52,7 @@ export function evaluateCase(x: { patient: PatientCtx; meds: Med[]; adr: Adr; kb
   // Interactions that were active at onset and raise this reaction.
   const relevant = interactions.filter((f) => f.activeAtOnset && !!adr.reactionKey && f.interaction.reactionKeys.includes(adr.reactionKey));
   const worsened = new Set(adr.worsenedAfterDrugIds ?? []);
-  const isCandidate = (m: Med) => m.startDate <= adr.onsetDate || worsened.has(m.id);
+  const isCandidate = (m: M) => m.startDate <= adr.onsetDate || worsened.has(m.id);
 
   const suspects = withDrug.filter(({ med }) => isCandidate(med)).map(({ med, drug }) => {
     const profile = drug?.adverseEffects.find((a) => a.reactionKey === adr.reactionKey);
@@ -104,4 +104,4 @@ export function evaluateCase(x: { patient: PatientCtx; meds: Med[]; adr: Adr; kb
   return { renal, liver, liverDisease, interactions, relevantInteractions: relevant, alternatives, missing, organFlags, suspects, excluded, ranking };
 }
 
-export type CaseEvaluation = ReturnType<typeof evaluateCase>;
+export type CaseEvaluation<M extends Med = Med> = ReturnType<typeof evaluateCase<M>>;

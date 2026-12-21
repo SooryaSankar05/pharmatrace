@@ -25,7 +25,7 @@ export function Stepper({ current, hrefs }: { current: StepKey; hrefs: Partial<R
       <p className="mb-2 text-sm font-medium text-muted-foreground lg:hidden">
         Step {idx + 1} of {STEPS.length}: <span className="text-foreground">{STEPS[idx].label}</span>
       </p>
-      <ol className="flex gap-1 overflow-x-auto pb-1 [scrollbar-width:thin]">
+      <ol className="relative flex gap-1 overflow-x-auto pb-1 [scrollbar-width:thin]">
         {STEPS.map((s, i) => {
           const done = i < idx;
           const here = i === idx;

@@ -28,3 +28,6 @@ export const TEMPORAL: Record<TemporalStatus, { tone: Tone; label: string }> = {
   NOT_COMPATIBLE: { tone: "low", label: "Not compatible" },
   UNKNOWN: { tone: "unknown", label: "Latency unknown" },
 };
+
+export const contributorTone = (label: string): Tone =>
+  /^(Highly probable|Probable)/.test(label) ? "high" : label.startsWith("Possible") ? "moderate" : label.startsWith("Unlikely") ? "low" : "unknown";
