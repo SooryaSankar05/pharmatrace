@@ -3,13 +3,16 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
-import { audit } from "@/lib/audit";
+import { audit, clientIp } from "@/lib/audit";
+import { verifyPassword } from "@/lib/auth/password";
+import { isLoginLimited, recordLogin } from "@/lib/auth/rateLimit";
 import { requireVerified } from "@/lib/auth/session";
 import { applyNaranjoOverrides, scoreNaranjo, type NaranjoQid } from "@/lib/clinical/naranjo";
 import { applyWhoOverrides, criteriaValues, suggestWhoUmc, WHO_LABELS, type WhoCriterionId } from "@/lib/clinical/whoUmc";
 import { getCase } from "@/lib/data/cases";
+import { snapshotFor } from "@/lib/data/reports";
 import { db } from "@/lib/db";
-import { assessmentSchema, type AssessmentInput } from "@/lib/validation/clinical";
+import { assessmentSchema, finaliseSchema, type AssessmentInput } from "@/lib/validation/clinical";
 
 const id = z.string().min(1).max(64);
 
@@ -80,4 +83,84 @@ export async function saveAssessment(investigationId: string, medicationId: stri
 
   revalidatePath(`/investigations/${investigationId}`, "layout");
   return { ok: true, message: `Saved: Naranjo ${score.total} (${score.category})${confirmed ? `, WHO-UMC ${WHO_LABELS[confirmed]} confirmed` : ", WHO-UMC not yet confirmed"}.` };
+}
+
+// ───────────── Report: draft → finalise (locked) → amendment (next version) ─────────────
+
+export type ReportState = { ok?: boolean; message?: string; error?: string; fieldErrors?: Record<string, string[] | undefined> };
+
+/** Create a draft report, or refresh the open draft, from the current case data. */
+export async function generateReport(_: ReportState, formData: FormData): Promise<ReportState> {
+  const user = await requireVerified();
+  const c = await getCase(id.parse(formData.get("investigationId")));
+  if (!c) return { error: "Investigation not found" };
+  if (c.locked) return { error: "This investigation is finalised. Start an amendment to create a new version." };
+  const latest = c.inv.reports[0];
+  const version = latest?.status === "DRAFT" ? latest.version : (latest?.version ?? 0) + 1;
+  const snapshot = snapshotFor(c, { version, status: "DRAFT", preparedBy: { name: user.name, regNo: user.regNo } });
+  const report = latest?.status === "DRAFT"
+    ? await db.report.update({ where: { id: latest.id }, data: { snapshot } })
+    : await db.report.create({ data: { investigationId: c.inv.id, version, reportNo: snapshot.meta.reportNo, snapshot } });
+  await db.investigation.update({ where: { id: c.inv.id }, data: { status: "AWAITING_REVIEW", currentStep: "report" } });
+  await audit({ userId: user.id, action: latest?.status === "DRAFT" ? "UPDATE" : "CREATE", entityType: "Report", entityId: report.id, metadata: { reportNo: report.reportNo, version } });
+  revalidatePath("/", "layout");
+  return { ok: true, message: `Draft ${report.reportNo} ${latest?.status === "DRAFT" ? "refreshed" : "created"}.` };
+}
+
+/** Finalise the open draft: final assessment + attestation + password re-entry. Locks the investigation. */
+export async function finaliseReport(_: ReportState, formData: FormData): Promise<ReportState> {
+  const user = await requireVerified();
+  const invId = id.parse(formData.get("investigationId"));
+  const parsed = finaliseSchema.safeParse({
+    finalAssessment: formData.get("finalAssessment") ?? "",
+    attest: formData.get("attest") === "on",
+    password: formData.get("password") ?? "",
+  });
+  if (!parsed.success) return { error: "Check the highlighted fields.", fieldErrors: z.flattenError(parsed.error).fieldErrors };
+
+  const ip = await clientIp();
+  if (await isLoginLimited(user.regNo, ip)) return { error: "Too many failed attempts. Try again later." };
+  const { passwordHash } = await db.user.findUniqueOrThrow({ where: { id: user.id }, select: { passwordHash: true } });
+  if (!(await verifyPassword(passwordHash, parsed.data.password))) {
+    await recordLogin(user.regNo, ip, false);
+    await audit({ userId: user.id, action: "LOGIN_FAILED", entityType: "Report", metadata: { context: "finalise re-authentication", investigationId: invId } });
+    return { error: "Password not recognised.", fieldErrors: { password: ["Password not recognised"] } };
+  }
+  await recordLogin(user.regNo, ip, true);
+
+  const c = await getCase(invId);
+  if (!c) return { error: "Investigation not found" };
+  const draft = c.inv.reports[0];
+  if (c.locked || draft?.status !== "DRAFT") return { error: "Generate a draft report before finalising." };
+
+  const attestedAt = new Date();
+  const by = { name: user.name, regNo: user.regNo };
+  // Rebuilt at the moment of attestation so the frozen report matches what the pharmacist signed off.
+  const snapshot = snapshotFor(c, { version: draft.version, status: "FINALISED", preparedBy: by, final: { assessment: parsed.data.finalAssessment, attestedAt, by } });
+  const done = await db.$transaction(async (tx) => {
+    const r = await tx.report.updateMany({
+      where: { id: draft.id, status: "DRAFT" },
+      data: { status: "FINALISED", snapshot, finalAssessment: parsed.data.finalAssessment, attestedAt, finalisedAt: attestedAt, finalisedById: user.id },
+    });
+    if (r.count === 1) await tx.investigation.update({ where: { id: c.inv.id }, data: { status: "FINALISED" } });
+    return r.count === 1;
+  });
+  if (!done) return { error: "This draft was already finalised." };
+  await audit({ userId: user.id, action: "FINALISE", entityType: "Report", entityId: draft.id, metadata: { reportNo: draft.reportNo, version: draft.version, investigationId: c.inv.id } });
+  revalidatePath("/", "layout");
+  return { ok: true, message: `${draft.reportNo} finalised and locked.` };
+}
+
+/** Unlock a finalised investigation; the finalised report stays frozen and the next draft is a new version. */
+export async function startAmendment(_: ReportState, formData: FormData): Promise<ReportState> {
+  const user = await requireVerified();
+  const reason = z.string().trim().min(5, "Give a reason for the amendment").max(1000).safeParse(formData.get("reason") ?? "");
+  if (!reason.success) return { error: "Give a reason for the amendment.", fieldErrors: { reason: [reason.error.issues[0].message] } };
+  const c = await getCase(id.parse(formData.get("investigationId")));
+  if (!c) return { error: "Investigation not found" };
+  if (!c.locked) return { error: "Only a finalised investigation can be amended." };
+  await db.investigation.update({ where: { id: c.inv.id }, data: { status: "IN_PROGRESS" } });
+  await audit({ userId: user.id, action: "AMEND", entityType: "Investigation", entityId: c.inv.id, metadata: { amends: c.inv.reports[0]?.reportNo ?? null, reason: reason.data } });
+  revalidatePath("/", "layout");
+  return { ok: true, message: "Amendment started. Make your changes, then generate a new draft version." };
 }

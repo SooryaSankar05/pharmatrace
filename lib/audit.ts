@@ -18,7 +18,9 @@ export type AuditAction =
   | "PASSWORD_RESET"
   | "VERIFY"
   | "SUSPEND"
-  | "REINSTATE";
+  | "REINSTATE"
+  | "EXPORT"
+  | "AMEND";
 
 export async function clientIp(): Promise<string> {
   const h = await headers();
