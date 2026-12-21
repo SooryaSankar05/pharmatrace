@@ -27,7 +27,7 @@ test("wrong password shows a generic error", async ({ page }) => {
 
 test("demo login reaches the dashboard; logout revokes the session", async ({ page, context }) => {
   await login(page, DEMO);
-  await expect(page.getByRole("heading", { name: "Welcome, Demo Pharmacist" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Dashboard", level: 1 })).toBeVisible();
   await expect(page.getByText("Decision support only – pharmacist review required")).toBeVisible();
   const cookies = await context.cookies();
 
@@ -42,7 +42,7 @@ test("demo login reaches the dashboard; logout revokes the session", async ({ pa
 
 test("non-admins cannot open admin pages", async ({ page }) => {
   await login(page, DEMO);
-  await expect(page.getByRole("heading", { name: /Welcome/ })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Dashboard", level: 1 })).toBeVisible();
   await expect(page.getByRole("link", { name: "Pharmacists" })).toHaveCount(0);
   // Streaming has already sent 200 when notFound() runs inside Suspense; assert on content instead.
   await page.goto("/admin/audit");
@@ -64,7 +64,7 @@ test("pending pharmacist sees the verification screen; admin verifies them", asy
   await expect(admin.getByRole("button", { name: "Suspend Pending Pharmacist (PEND-0002)" }).first()).toBeVisible();
 
   await pending.goto("/dashboard");
-  await expect(pending.getByRole("heading", { name: "Welcome, Pending Pharmacist" })).toBeVisible();
+  await expect(pending.getByRole("heading", { name: "Dashboard", level: 1 })).toBeVisible();
 
   // Suspension signs them out immediately.
   await admin.getByRole("button", { name: "Suspend Pending Pharmacist (PEND-0002)" }).first().click();
@@ -89,7 +89,7 @@ test("repeated failures are rate limited", async ({ page }) => {
 test("mobile: sidebar collapses into a keyboard-accessible drawer", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await login(page, ADMIN);
-  await expect(page.getByRole("heading", { name: /Welcome/ })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Dashboard", level: 1 })).toBeVisible();
   const open = page.getByRole("button", { name: "Open navigation" });
   await open.click();
   const drawer = page.getByRole("dialog", { name: "Navigation" });

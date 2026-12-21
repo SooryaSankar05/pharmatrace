@@ -1,9 +1,12 @@
 # PharmaTrace – Intelligent ADR Investigation System
 
 Clinical decision support for registered pharmacists investigating suspected adverse drug
-reactions (ADRs) in polypharmacy. **Decision support only – pharmacist review required.**
+reactions (ADRs) in patients on several medicines. **Decision support only – pharmacist review required.**
 
-> Work in progress. Full README (architecture, demo login, clinical data limitations) lands in Phase 7.
+PharmaTrace organises the evidence (timeline, interactions, renal and hepatic function, alternative
+explanations, Naranjo and WHO-UMC causality, a transparent suspect ranking) and produces a versioned PDF
+report. It never states that a medicine *caused* a reaction, never recommends stopping or changing a medicine,
+and a report is only finalised after the pharmacist writes their own assessment, attests and re-enters their password.
 
 ## Setup
 
@@ -12,31 +15,117 @@ Requires Node.js 20+ (developed on Node 26) and npm 11+.
 ```bash
 npm install                 # also runs `prisma generate`
 cp .env.example .env        # then set AUTH_SECRET
-npm run setup               # apply migrations + seed
+npm run setup               # apply migrations + seed demo users and synthetic patients
 npm run dev                 # http://localhost:3000
 ```
 
 npm 11 blocks dependency install scripts until approved. If `npm install` warns about them, run
 `npm install-scripts approve prisma @prisma/engines esbuild` and `npm rebuild`.
 
+### Environment variables
+
+| Variable | Required | Purpose |
+|---|---|---|
+| `DATABASE_URL` | yes | `file:./dev.db` for SQLite; a `postgresql://` URL after switching (below) |
+| `AUTH_SECRET` | yes | Auth.js signing secret – generate with `npx auth secret` |
+| `APP_URL` | yes | Base URL for password-reset links (in development the link is logged to the server console) |
+
+No secrets are committed; `.env` is git-ignored.
+
+### Demo login
+
+**Demo account – synthetic data only.** All patients are fictional and identified only by a pseudonymous ID.
+
+| Role | Registration no. | Email | Password |
+|---|---|---|---|
+| Pharmacist | `DEMO-0001` | `demo@pharmatrace.test` | `Demo@1234` |
+| Admin | `ADMIN-0001` | `admin@pharmatrace.test` | `Admin@1234` |
+| Pending pharmacist | `PEND-0002` | `pending@pharmatrace.test` | `Pending@1234` |
+
+The worked case is **PT-1001**: a 74-year-old on simvastatin 40 mg who starts clarithromycin and develops
+myalgia with CK 4850 U/L and a fall in eGFR. Open the patient, choose **Run investigation**, and step through
+to the report. PT-1002 to PT-1005 cover warfarin/amiodarone bleeding, hyperkalaemia in CKD, NSAID-related AKI
+and a patient with no ADR.
+
+`npm run db:reset` restores the database to the seeded state.
+
 ## Scripts
 
 | Script | What it does |
 |---|---|
 | `npm run dev` | Dev server |
-| `npm run typecheck` / `npm run lint` | TypeScript and ESLint |
+| `npm run typecheck` / `npm run lint` | TypeScript (strict) and ESLint |
 | `npm test` | Vitest unit tests (`lib/**/*.test.ts`) |
-| `npm run test:e2e` | Playwright tests (`e2e/`); run `npx playwright install chromium` once |
+| `npm run test:e2e` | Playwright tests (`e2e/`, reseeds first); run `npx playwright install chromium` once |
 | `npm run db:migrate` / `db:seed` / `db:reset` | Prisma migrations and seed |
 
-## Stack
+On Windows, run Vitest from PowerShell or cmd: under Git Bash it fails to load its config.
 
-Next.js 16 (App Router) · TypeScript strict · Tailwind 4 + shadcn/ui (Radix) · Prisma 7
-(SQLite via `@prisma/adapter-better-sqlite3`) · Auth.js v5 · Zod · react-hook-form · Recharts ·
-@react-pdf/renderer · Vitest · Playwright.
+## Architecture
 
-## Switching to PostgreSQL
+```
+app/(auth)/            login, register, forgot/reset password
+app/(app)/             authenticated shell (sidebar → drawer on mobile, decision-support banner)
+  dashboard/           KPIs and recent cases
+  patients/            registration, labs (µmol/L ↔ mg/dL, live eGFR/CrCl), medications, ADRs
+  investigations/[id]/ timeline → interactions → organ → alternatives → causality → ranking → report
+  admin/               pharmacist verification, audit log (ADMIN only)
+app/api/reports/[reportId]/pdf   PDF download, rendered from the report's frozen snapshot
+lib/clinical/          pure, tested modules: renal (CKD-EPI 2021, Cockcroft–Gault, KDIGO), liver (R ratio,
+                       Hy's law), temporal logic, interactions, alternatives, Naranjo, WHO-UMC, ranking, engine
+lib/knowledge/         KnowledgeProvider interface + DemoKnowledgeProvider (demo/) with FDA label snapshots
+lib/report/            report snapshot builder and @react-pdf/renderer document
+lib/data/              server-only data access (getCase evaluates an investigation from current data)
+lib/auth/, auth.ts, proxy.ts   Auth.js credentials + argon2, DB sessions, rate limiting, route protection
+prisma/                schema, migrations, seed
+```
+
+- **Live evaluation.** `evaluateCase` recomputes everything from the recorded data each time. Only the
+  pharmacist's decisions (changed Naranjo answers, WHO-UMC criteria, confirmed category) are stored, and they are
+  re-applied on top of the fresh pre-fill. Each change is written to the audit log with the pre-filled and new values.
+- **Ranking.** Naranjo total + interaction role + matched risk factors, with fixed published weights (shown on
+  the ranking page). Wording is "possible/probable contributor", never "cause". When every candidate has high
+  uncertainty or a non-positive Naranjo score, the case is reported as *not ranked*.
+- **Reports.** A draft stores a JSON snapshot; the PDF is always rendered from it. Finalising stores the
+  attested snapshot, locks the investigation and removes the DRAFT watermark. An amendment unlocks the
+  investigation, and the next draft is a new version; finalised versions never change.
+- **Security.** Server-side checks in every page, action and route (`requireVerified` / `apiRequireVerified`);
+  generic login errors; DB-backed rate limiting; Auth.js CSRF protection plus Next.js same-origin checks on server
+  actions; append-only audit log (logins, views, edits, overrides, finalisation, exports).
+
+### Switching to PostgreSQL
 
 1. In `prisma/schema.prisma` set `provider = "postgresql"`.
 2. `npm install @prisma/adapter-pg` and use `PrismaPg` in place of `PrismaBetterSqlite3` in `lib/db.ts`.
 3. Point `DATABASE_URL` at Postgres, delete `prisma/migrations`, run `npx prisma migrate dev --name init`.
+
+## Clinical data limitations
+
+**Read this before using PharmaTrace for anything other than a demonstration.**
+
+- All drug knowledge comes through `KnowledgeProvider`. The only implementation is `DemoKnowledgeProvider`:
+  16 medicines, 13 interactions and a few condition-related risk mappings. Every entry quotes a US FDA label
+  (DailyMed SPL snapshot in `lib/knowledge/demo/labels/`, with set ID and effective date), and
+  `evidence.test.ts` checks that each quote appears verbatim in its label. Every entry is `verified: false`:
+  none has been reviewed by a clinician or against a current validated reference.
+- Anything not in the labels is left out on purpose. Characteristic latencies are mostly absent, so many
+  medicines show temporal status *Unknown*. Medicines outside the knowledge base are labelled "Not in KB" and add
+  to the uncertainty score. Absence of an interaction or ADR here does **not** mean none exists.
+- Interaction severity is a qualitative reading of the label wording (contraindicated / avoid / dose-limit),
+  not a validated severity scale.
+- Results, the investigation header and every PDF page carry
+  **"DEMONSTRATION DATA – verify against a current validated reference"**.
+- eGFR uses CKD-EPI 2021 (race-free) from the latest creatinine; CrCl uses Cockcroft–Gault with actual body
+  weight. Neither is adjusted for unstable renal function, and an override needs a documented reason.
+- Naranjo and WHO-UMC pre-fills are suggestions from the recorded data, with their basis shown; the pharmacist
+  must review every answer and confirm the WHO-UMC category.
+- To use real data, implement `KnowledgeProvider` against a licensed, validated source. An openFDA-based
+  provider is not implemented. The retired RxNav interaction API must not be used.
+
+## Known limitations
+
+- Expired session rows are not purged automatically.
+- No email provider: password-reset links are logged to the server console.
+- All verified pharmacists can see all patients (single-institution assumption; no per-team access control).
+- Deleting a lab result has no confirmation dialog.
+- Finalising rebuilds the snapshot at attestation time; refresh and re-read the draft first if the data changed.
