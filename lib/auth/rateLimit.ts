@@ -40,3 +40,20 @@ export async function isResetLimited(ip: string) {
   await db.loginAttempt.create({ data: { key: `reset:${ip}`, success: true } });
   return false;
 }
+
+/** Password re-entry (e.g. report finalisation): own counter, so it never locks the account out of login. */
+export async function isReauthLimited(userId: string) {
+  const n = await db.loginAttempt.count({ where: { key: `reauth:${userId}`, success: false, createdAt: { gte: since() } } });
+  return n >= LIMITS.perAccount;
+}
+
+export async function recordReauth(userId: string, success: boolean) {
+  if (success) await db.loginAttempt.deleteMany({ where: { key: `reauth:${userId}` } });
+  else await db.loginAttempt.create({ data: { key: `reauth:${userId}`, success } });
+}
+
+/** Delete expired sessions and attempt rows older than the rate-limit window. Runs on each sign-in. */
+export async function purgeStale() {
+  await db.session.deleteMany({ where: { expiresAt: { lt: new Date() } } });
+  await db.loginAttempt.deleteMany({ where: { createdAt: { lt: since() } } });
+}

@@ -10,6 +10,7 @@ import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { requireVerified } from "@/lib/auth/session";
+import { patientScope } from "@/lib/data/access";
 import { isActiveOn, POLYPHARMACY_THRESHOLD } from "@/lib/data/patients";
 import { db } from "@/lib/db";
 import { fmtDate } from "@/lib/format";
@@ -35,7 +36,7 @@ async function PatientList({ searchParams }: { searchParams: PageProps<"/patient
   await requireVerified();
   const q = String((await searchParams).q ?? "").trim().toUpperCase().slice(0, 20);
   const patients = await db.patient.findMany({
-    where: q ? { pseudoId: { contains: q } } : undefined,
+    where: { ...(await patientScope()), ...(q ? { pseudoId: { contains: q } } : {}) },
     orderBy: { updatedAt: "desc" },
     include: {
       medications: { select: { startDate: true, stopDate: true } },

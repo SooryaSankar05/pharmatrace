@@ -66,6 +66,18 @@ test("pending pharmacist sees the verification screen; admin verifies them", asy
   await pending.goto("/dashboard");
   await expect(pending.getByRole("heading", { name: "Dashboard", level: 1 })).toBeVisible();
 
+  // Patients belong to the pharmacist who registered them: the demo user's patients are invisible to others,
+  // even by direct URL, while admins see every patient.
+  await admin.goto("/patients?q=PT-1001");
+  await admin.getByRole("link", { name: "PT-1001" }).first().click();
+  await admin.waitForURL(/\/patients\/[^/?]+$/);
+  const patientUrl = admin.url();
+  await pending.goto("/patients");
+  await expect(pending.getByText("No patients yet")).toBeVisible();
+  await pending.goto(patientUrl);
+  await expect(pending.getByText("This page could not be found.")).toBeVisible();
+  await admin.goto("/admin/pharmacists");
+
   // Suspension signs them out immediately.
   await admin.getByRole("button", { name: "Suspend Pending Pharmacist (PEND-0002)" }).first().click();
   await expect(admin.getByRole("button", { name: "Reinstate Pending Pharmacist (PEND-0002)" }).first()).toBeVisible();

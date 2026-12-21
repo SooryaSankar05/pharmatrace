@@ -16,7 +16,8 @@ const s = StyleSheet.create({
   page: { paddingTop: 64, paddingBottom: 56, paddingHorizontal: 40, fontSize: 9, fontFamily: "Helvetica", color: "#1F2933", lineHeight: 1.35 },
   header: { position: "absolute", top: 20, left: 40, right: 40, flexDirection: "row", justifyContent: "space-between", borderBottomWidth: 1, borderBottomColor: NAVY, paddingBottom: 6 },
   brand: { fontSize: 11, fontFamily: "Helvetica-Bold", color: NAVY },
-  footer: { position: "absolute", bottom: 20, left: 40, right: 40, flexDirection: "row", justifyContent: "space-between", borderTopWidth: 0.5, borderTopColor: GREY, paddingTop: 4, fontSize: 7, color: GREY },
+  // react-pdf misplaces fixed elements positioned with `bottom`; anchor from the top of the A4 page instead.
+  footer: { position: "absolute", top: 806, left: 40, right: 40, flexDirection: "row", justifyContent: "space-between", borderTopWidth: 0.5, borderTopColor: GREY, paddingTop: 4, fontSize: 7, color: GREY },
   watermark: { position: "absolute", top: 330, left: 60, fontSize: 110, color: "#E6E9EE", transform: "rotate(-35deg)", fontFamily: "Helvetica-Bold" },
   demo: { borderWidth: 1, borderColor: "#B45309", color: "#92400E", backgroundColor: "#FEF3C7", padding: 4, fontSize: 8, fontFamily: "Helvetica-Bold", marginBottom: 8 },
   h2: { fontSize: 11, fontFamily: "Helvetica-Bold", color: NAVY, marginTop: 12, marginBottom: 4, paddingBottom: 2, borderBottomWidth: 0.5, borderBottomColor: TEAL },
@@ -38,8 +39,11 @@ const T = ({ children, ...props }: { children: ReactNode; style?: ComponentProps
 function Section({ n, title, children }: { n: number; title: string; children: ReactNode }) {
   return (
     <View>
-      <T style={s.h2}>{`${n}. ${title}`}</T>
-      {children}
+      {/* Keep the heading with ~50pt of content: the reserved space moves the heading to the next page when it
+          would sit alone at the bottom, and the negative margin pulls the content back up under it.
+          (react-pdf's minPresenceAhead did not prevent orphaned headings here.) */}
+      <View wrap={false}><T style={s.h2}>{`${n}. ${title}`}</T><View style={{ height: 50 }} /></View>
+      <View style={{ marginTop: -50 }}>{children}</View>
     </View>
   );
 }

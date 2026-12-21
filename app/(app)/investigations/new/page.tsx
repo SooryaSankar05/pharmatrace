@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { requireVerified } from "@/lib/auth/session";
+import { patientScope } from "@/lib/data/access";
 import { db } from "@/lib/db";
 
 export const metadata: Metadata = { title: "New investigation – PharmaTrace" };
@@ -33,7 +34,7 @@ export default function NewInvestigationPage() {
 
 async function Existing() {
   await requireVerified();
-  const patients = await db.patient.findMany({ orderBy: { updatedAt: "desc" }, take: 50, select: { id: true, pseudoId: true, ageYears: true, sex: true, _count: { select: { medications: true } } } });
+  const patients = await db.patient.findMany({ where: await patientScope(), orderBy: { updatedAt: "desc" }, take: 50, select: { id: true, pseudoId: true, ageYears: true, sex: true, _count: { select: { medications: true } } } });
   return (
     <Card>
       <CardHeader><CardTitle>Existing patient</CardTitle><CardDescription>Most recently updated first.</CardDescription></CardHeader>

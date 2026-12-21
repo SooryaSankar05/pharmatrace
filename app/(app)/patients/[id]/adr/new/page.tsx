@@ -5,6 +5,7 @@ import { patientFlowHrefs, Stepper } from "@/components/clinical/stepper";
 import { PageHeader } from "@/components/page-header";
 import { Skeleton } from "@/components/ui/skeleton";
 import { requireVerified } from "@/lib/auth/session";
+import { patientScope } from "@/lib/data/access";
 import { db } from "@/lib/db";
 import { isoDay } from "@/lib/format";
 import { knowledge } from "@/lib/knowledge";
@@ -25,7 +26,7 @@ async function NewAdr({ params, searchParams }: PageProps<"/patients/[id]/adr/ne
   await requireVerified();
   const [{ id }, sp] = await Promise.all([params, searchParams]);
   const flow = sp.flow === "1";
-  const p = await db.patient.findUnique({ where: { id }, include: { medications: { orderBy: { startDate: "asc" } } } });
+  const p = await db.patient.findFirst({ where: { id, ...(await patientScope()) }, include: { medications: { orderBy: { startDate: "asc" } } } });
   if (!p) notFound();
   const reactions = (await knowledge.listReactions()).map((r) => ({ key: r.key, name: r.name }));
   return (

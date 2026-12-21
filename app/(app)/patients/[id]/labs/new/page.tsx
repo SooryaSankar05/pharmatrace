@@ -4,6 +4,7 @@ import { Suspense } from "react";
 import { PageHeader } from "@/components/page-header";
 import { Skeleton } from "@/components/ui/skeleton";
 import { requireVerified } from "@/lib/auth/session";
+import { patientScope } from "@/lib/data/access";
 import { db } from "@/lib/db";
 import { AddLabsForm } from "../../../lab-panel";
 
@@ -20,7 +21,7 @@ export default function NewLabsPage({ params }: PageProps<"/patients/[id]/labs/n
 async function NewLabs({ params }: { params: PageProps<"/patients/[id]/labs/new">["params"] }) {
   await requireVerified();
   const { id } = await params;
-  const p = await db.patient.findUnique({ where: { id }, select: { id: true, pseudoId: true, ageYears: true, sex: true, weightKg: true } });
+  const p = await db.patient.findFirst({ where: { id, ...(await patientScope()) }, select: { id: true, pseudoId: true, ageYears: true, sex: true, weightKg: true } });
   if (!p) notFound();
   return (
     <div className="mx-auto max-w-4xl space-y-6">

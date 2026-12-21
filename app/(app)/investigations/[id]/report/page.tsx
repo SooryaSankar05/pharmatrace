@@ -32,7 +32,7 @@ async function Report({ params }: { params: PageProps<"/investigations/[id]/repo
   return (
     <div className="space-y-6">
       <p className="text-sm text-muted-foreground">
-        The PDF is generated from a frozen snapshot of this investigation. A draft can be refreshed at any time; finalising requires your own written assessment, an attestation and your password, and then locks the investigation. Finalised reports never change – an amendment creates a new version.
+        The PDF is generated from a frozen snapshot of this investigation. A draft can be refreshed at any time. Finalising attaches your written assessment, attestation and password re-entry to the draft you reviewed, and then locks the investigation; if the case data has changed since the draft was generated, refresh it and review it again first. Finalised reports never change – an amendment creates a new version.
       </p>
 
       {c.locked ? (

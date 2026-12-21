@@ -28,7 +28,9 @@ npm 11 blocks dependency install scripts until approved. If `npm install` warns 
 |---|---|---|
 | `DATABASE_URL` | yes | `file:./dev.db` for SQLite; a `postgresql://` URL after switching (below) |
 | `AUTH_SECRET` | yes | Auth.js signing secret – generate with `npx auth secret` |
-| `APP_URL` | yes | Base URL for password-reset links (in development the link is logged to the server console) |
+| `APP_URL` | yes | Base URL for password-reset links |
+| `RESEND_API_KEY`, `EMAIL_FROM` | production | Send password-reset emails through the [Resend](https://resend.com) HTTP API. `EMAIL_FROM` must use a domain verified in Resend. Without them, development logs the link to the server console and production sends nothing (and logs an error). |
+| `OPENFDA_API_KEY` | no | Optional openFDA key for higher rate limits on the live label check |
 
 No secrets are committed; `.env` is git-ignored.
 
@@ -42,12 +44,15 @@ No secrets are committed; `.env` is git-ignored.
 | Admin | `ADMIN-0001` | `admin@pharmatrace.test` | `Admin@1234` |
 | Pending pharmacist | `PEND-0002` | `pending@pharmatrace.test` | `Pending@1234` |
 
+Each patient belongs to the pharmacist who registered them; admins see all patients. The seeded patients belong
+to the demo pharmacist.
+
 The worked case is **PT-1001**: a 74-year-old on simvastatin 40 mg who starts clarithromycin and develops
 myalgia with CK 4850 U/L and a fall in eGFR. Open the patient, choose **Run investigation**, and step through
 to the report. PT-1002 to PT-1005 cover warfarin/amiodarone bleeding, hyperkalaemia in CKD, NSAID-related AKI
 and a patient with no ADR.
 
-`npm run db:reset` restores the database to the seeded state.
+`npm run db:seed` recreates the five seeded patients; `npm run db:reset` rebuilds the whole database.
 
 ## Scripts
 
@@ -86,11 +91,15 @@ prisma/                schema, migrations, seed
 - **Ranking.** Naranjo total + interaction role + matched risk factors, with fixed published weights (shown on
   the ranking page). Wording is "possible/probable contributor", never "cause". When every candidate has high
   uncertainty or a non-positive Naranjo score, the case is reported as *not ranked*.
-- **Reports.** A draft stores a JSON snapshot; the PDF is always rendered from it. Finalising stores the
-  attested snapshot, locks the investigation and removes the DRAFT watermark. An amendment unlocks the
+- **Reports.** A draft stores a JSON snapshot; the PDF is always rendered from it. Finalising adds the
+  attestation to exactly the draft the pharmacist reviewed (it is refused if the case data changed since the draft
+  was generated), locks the investigation and removes the DRAFT watermark. An amendment unlocks the
   investigation, and the next draft is a new version; finalised versions never change.
+- **Access.** `patientScope()` (lib/data/access.ts) limits every patient, investigation and report query to the
+  owner's patients (all patients for admins); other records return "not found".
 - **Security.** Server-side checks in every page, action and route (`requireVerified` / `apiRequireVerified`);
-  generic login errors; DB-backed rate limiting; Auth.js CSRF protection plus Next.js same-origin checks on server
+  generic login errors; DB-backed rate limiting (password re-entry at finalisation has its own counter);
+  expired sessions and old attempt rows are purged at each sign-in; Auth.js CSRF protection plus Next.js same-origin checks on server
   actions; append-only audit log (logins, views, edits, overrides, finalisation, exports).
 
 ### Switching to PostgreSQL
@@ -119,13 +128,15 @@ prisma/                schema, migrations, seed
   weight. Neither is adjusted for unstable renal function, and an override needs a documented reason.
 - Naranjo and WHO-UMC pre-fills are suggestions from the recorded data, with their basis shown; the pharmacist
   must review every answer and confirm the WHO-UMC category.
-- To use real data, implement `KnowledgeProvider` against a licensed, validated source. An openFDA-based
-  provider is not implemented. The retired RxNav interaction API must not be used.
+- **openFDA label check.** For a candidate medicine that is not in the knowledge base, the causality step fetches
+  the newest US label from openFDA (api.fda.gov) and quotes sentences in its boxed warning, warnings or adverse
+  reactions sections that mention the reaction (synonyms of 5+ characters, whole words). This is display only:
+  it is unverified, never used in a pre-fill or score, does not appear in the PDF, and supplies no interactions or
+  latencies. "Not mentioned" does not rule a reaction out. Only the drug name is sent to openFDA.
+- To use real data, implement `KnowledgeProvider` against a licensed, validated source. The retired RxNav
+  interaction API must not be used.
 
 ## Known limitations
 
-- Expired session rows are not purged automatically.
-- No email provider: password-reset links are logged to the server console.
-- All verified pharmacists can see all patients (single-institution assumption; no per-team access control).
-- Deleting a lab result has no confirmation dialog.
-- Finalising rebuilds the snapshot at attestation time; refresh and re-read the draft first if the data changed.
+- Patients cannot be shared or handed over between pharmacists (owner + admins only; no teams).
+- The openFDA label check is cached per server process for 24 hours.

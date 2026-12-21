@@ -5,6 +5,7 @@ import { patientFlowHrefs, Stepper } from "@/components/clinical/stepper";
 import { PageHeader } from "@/components/page-header";
 import { Skeleton } from "@/components/ui/skeleton";
 import { requireVerified } from "@/lib/auth/session";
+import { patientScope } from "@/lib/data/access";
 import { db } from "@/lib/db";
 import { isoDay } from "@/lib/format";
 import { knowledge } from "@/lib/knowledge";
@@ -25,7 +26,7 @@ async function EditMedication({ params, searchParams }: PageProps<"/patients/[id
   await requireVerified();
   const [{ id, medId }, sp] = await Promise.all([params, searchParams]);
   const flow = sp.flow === "1";
-  const m = await db.medication.findUnique({ where: { id: medId, patientId: id }, include: { doseChanges: { orderBy: { date: "asc" } }, patient: { select: { pseudoId: true } } } });
+  const m = await db.medication.findFirst({ where: { id: medId, patientId: id, patient: await patientScope() }, include: { doseChanges: { orderBy: { date: "asc" } }, patient: { select: { pseudoId: true } } } });
   if (!m) notFound();
   const kbDrugs = (await knowledge.listDrugs()).map((d) => d.genericName);
   const initial: MedicationInput = {

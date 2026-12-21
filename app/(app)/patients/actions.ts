@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 import { z } from "zod";
 import { audit } from "@/lib/audit";
 import { requireVerified } from "@/lib/auth/session";
+import { assertPatientAccess, patientScope } from "@/lib/data/access";
 import { adrLocked } from "@/lib/data/patients";
 import { db } from "@/lib/db";
 import { toDate } from "@/lib/format";
@@ -58,6 +59,7 @@ export async function createPatient(values: { patient: PatientInput; labs?: LabP
     created = await db.patient.create({
       data: {
         ...patientData(p),
+        createdById: user.id,
         conditions: { create: await conditionRows(p.conditions) },
         allergies: { create: p.allergies },
         labs: { createMany: { data: labs ? labRows(labs) : [] } },
@@ -74,6 +76,7 @@ export async function createPatient(values: { patient: PatientInput; labs?: LabP
 
 export async function updatePatient(patientId: string, values: PatientInput, flow: boolean): Promise<ActionResult> {
   const user = await requireVerified();
+  await assertPatientAccess(id.parse(patientId));
   const parsed = patientSchema.safeParse(values);
   if (!parsed.success || !id.safeParse(patientId).success) return invalid(parsed.error ?? new z.ZodError([]));
   const p = parsed.data;
@@ -99,6 +102,7 @@ export async function updatePatient(patientId: string, values: PatientInput, flo
 
 export async function addLabPanel(patientId: string, values: LabPanelInput): Promise<ActionResult> {
   const user = await requireVerified();
+  await assertPatientAccess(id.parse(patientId));
   const parsed = labPanelSchema.safeParse(values);
   if (!parsed.success) return invalid(parsed.error);
   const rows = labRows(parsed.data);
@@ -112,7 +116,7 @@ export async function addLabPanel(patientId: string, values: LabPanelInput): Pro
 export async function deleteLab(formData: FormData) {
   const user = await requireVerified();
   const labId = id.parse(formData.get("labId"));
-  const lab = await db.labResult.delete({ where: { id: labId } });
+  const lab = await db.labResult.delete({ where: { id: labId, patient: await patientScope() } });
   await audit({ userId: user.id, action: "DELETE", entityType: "LabResult", entityId: labId, metadata: { patientId: lab.patientId, name: lab.name, value: lab.value, unit: lab.unit } });
   touch();
 }
@@ -131,6 +135,7 @@ async function medicationData(m: z.output<typeof medicationSchema>) {
 
 export async function saveMedication(patientId: string, medicationId: string | null, values: MedicationInput, flow: boolean): Promise<ActionResult> {
   const user = await requireVerified();
+  await assertPatientAccess(id.parse(patientId));
   const parsed = medicationSchema.safeParse(values);
   if (!parsed.success) return invalid(parsed.error);
   const data = await medicationData(parsed.data);
@@ -151,7 +156,7 @@ export async function saveMedication(patientId: string, medicationId: string | n
 export async function deleteMedication(formData: FormData) {
   const user = await requireVerified();
   const medId = id.parse(formData.get("medicationId"));
-  const m = await db.medication.delete({ where: { id: medId } });
+  const m = await db.medication.delete({ where: { id: medId, patient: await patientScope() } });
   await audit({ userId: user.id, action: "DELETE", entityType: "Medication", entityId: medId, metadata: { patientId: m.patientId, genericName: m.genericName } });
   touch();
 }
@@ -174,6 +179,7 @@ async function adrData(patientId: string, a: z.output<typeof adrSchema>) {
 
 export async function saveAdr(patientId: string, adrId: string | null, values: AdrInput, flow: boolean): Promise<ActionResult> {
   const user = await requireVerified();
+  await assertPatientAccess(id.parse(patientId));
   const parsed = adrSchema.safeParse(values);
   if (!parsed.success) return invalid(parsed.error);
   const data = await adrData(patientId, parsed.data);

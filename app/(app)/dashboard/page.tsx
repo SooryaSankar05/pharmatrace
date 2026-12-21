@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { requireVerified } from "@/lib/auth/session";
+import { patientScope } from "@/lib/data/access";
 import { isActiveOn, POLYPHARMACY_THRESHOLD } from "@/lib/data/patients";
 import { db } from "@/lib/db";
 import { fmtDate, humanise } from "@/lib/format";
@@ -36,17 +37,18 @@ const OPEN = { status: { not: "FINALISED" as const } };
 
 async function Kpis() {
   await requireVerified();
+  const scope = await patientScope();
   const [patients, openInvs, adrs] = await Promise.all([
-    db.patient.findMany({ select: { medications: { select: { startDate: true, stopDate: true } } } }),
+    db.patient.findMany({ where: scope, select: { medications: { select: { startDate: true, stopDate: true } } } }),
     db.investigation.findMany({
-      where: OPEN,
+      where: { ...OPEN, patient: scope },
       select: {
         adrEvent: { select: { onsetDate: true, worsenedAfterDrugIds: true } },
         patient: { select: { medications: { select: { id: true, startDate: true } } } },
         suspects: { where: { whoUmcConfirmed: { not: null } }, select: { medicationId: true } },
       },
     }),
-    db.adrEvent.findMany({ select: { severity: true, seriousness: true, investigations: { select: { status: true } } } }),
+    db.adrEvent.findMany({ where: { patient: scope }, select: { severity: true, seriousness: true, investigations: { select: { status: true } } } }),
   ]);
   const poly = patients.filter((p) => p.medications.filter((m) => isActiveOn(m)).length >= POLYPHARMACY_THRESHOLD).length;
   // Pending: an open investigation with at least one candidate medicine lacking a confirmed WHO-UMC category.
@@ -92,6 +94,7 @@ const statusTone = (s: string) => (s === "FINALISED" ? "low" : s === "AWAITING_R
 async function RecentCases() {
   await requireVerified();
   const cases = await db.investigation.findMany({
+    where: { patient: await patientScope() },
     orderBy: { updatedAt: "desc" },
     take: 6,
     include: { patient: { select: { pseudoId: true } }, adrEvent: { select: { reactionName: true, severity: true, onsetDate: true } } },

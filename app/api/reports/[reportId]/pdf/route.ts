@@ -2,6 +2,7 @@ import { renderToBuffer } from "@react-pdf/renderer";
 import { createElement } from "react";
 import { audit } from "@/lib/audit";
 import { apiRequireVerified } from "@/lib/auth/session";
+import { patientScope } from "@/lib/data/access";
 import { db } from "@/lib/db";
 import { ReportDocument } from "@/lib/report/pdf";
 import type { ReportSnapshot } from "@/lib/report/snapshot";
@@ -11,7 +12,7 @@ export async function GET(_: Request, { params }: RouteContext<"/api/reports/[re
   const user = await apiRequireVerified();
   if (user instanceof Response) return user;
   const { reportId } = await params;
-  const report = await db.report.findUnique({ where: { id: reportId }, select: { id: true, reportNo: true, status: true, snapshot: true } });
+  const report = await db.report.findFirst({ where: { id: reportId, investigation: { patient: await patientScope() } }, select: { id: true, reportNo: true, status: true, snapshot: true } });
   if (!report) return Response.json({ error: "Not found" }, { status: 404 });
 
   // react-pdf's typings expect <Document> itself; ReportDocument renders one.

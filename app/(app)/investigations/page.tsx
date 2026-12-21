@@ -9,6 +9,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { requireVerified } from "@/lib/auth/session";
+import { patientScope } from "@/lib/data/access";
 import { db } from "@/lib/db";
 import { fmtDate, humanise } from "@/lib/format";
 
@@ -26,6 +27,7 @@ export default function InvestigationsPage() {
 async function List() {
   await requireVerified();
   const rows = await db.investigation.findMany({
+    where: { patient: await patientScope() },
     orderBy: { updatedAt: "desc" },
     include: { patient: { select: { pseudoId: true } }, adrEvent: { select: { reactionName: true, severity: true, onsetDate: true } }, createdBy: { select: { name: true } }, reports: { select: { version: true, status: true }, orderBy: { version: "desc" }, take: 1 } },
   });

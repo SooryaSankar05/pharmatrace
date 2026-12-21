@@ -87,6 +87,7 @@ model User {
   auditLogs       AuditLog[]
   investigations  Investigation[]
   finalisedReports Report[]           @relation("FinalisedBy")
+  patients        Patient[]          @relation("PatientOwner")
 }
 
 // Backs the Auth.js JWT: the token only carries Session.id, checked on every request,
@@ -150,6 +151,9 @@ model Patient {
   // Manual eGFR override; the calculated value is never stored, it is derived from labs.
   egfrOverride       Float?
   egfrOverrideReason String?
+  // Owner: only this pharmacist (and admins) can see or change the patient.
+  createdById String
+  createdBy   User     @relation("PatientOwner", fields: [createdById], references: [id])
   createdAt  DateTime @default(now())
   updatedAt  DateTime @updatedAt
 
@@ -160,6 +164,8 @@ model Patient {
   adrEvents      AdrEvent[]
   interventions  Intervention[]
   investigations Investigation[]
+
+  @@index([createdById])
 }
 
 model Condition {

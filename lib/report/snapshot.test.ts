@@ -5,7 +5,7 @@ import { evaluateCase } from "@/lib/clinical/engine";
 import { knowledgeBundle } from "@/lib/knowledge";
 import { demoKnowledge } from "@/lib/knowledge/demo";
 import { pdfSafe, ReportDocument } from "./pdf";
-import { buildSnapshot, type ReportSnapshot } from "./snapshot";
+import { buildSnapshot, finaliseSnapshot, sameContent, type ReportSnapshot } from "./snapshot";
 
 const d = (s: string) => new Date(`${s}T00:00:00Z`);
 const med = (id: string, drugKey: string, start: string, stop?: string) => ({
@@ -47,6 +47,24 @@ describe("report snapshot", () => {
     expect(snap.timeline.find((t) => t.medicine === "Paracetamol")?.temporal).toBe("Excluded");
     expect(snap.adr.dechallenge).toBe("Simvastatin: Improved");
     expect(snap.final).toBeNull();
+  });
+
+  it("lists only the sources this case draws on", () => {
+    const titles = snap.sources.map((s) => s.title).join(" ");
+    expect(titles).toMatch(/ZOCOR/);
+    expect(titles).not.toMatch(/Warfarin|LANOXIN/);
+  });
+
+  it("finalises the reviewed draft unchanged and detects changed case data", () => {
+    const stored = JSON.parse(JSON.stringify(snap)) as ReportSnapshot; // as read back from the database
+    const regenerated = { ...snap, meta: { ...snap.meta, generatedAt: "later", preparedBy: "Someone else" } };
+    expect(sameContent(stored, regenerated)).toBe(true);
+    expect(sameContent(stored, { ...snap, adr: { ...snap.adr, severity: "Moderate" } })).toBe(false);
+
+    const fin = finaliseSnapshot(stored, { assessment: "My assessment of this case.", attestedAt: d("2026-03-21"), by: { name: "Demo", regNo: "DEMO-0001" } });
+    expect(fin.meta.status).toBe("FINALISED");
+    expect(fin.final?.by).toBe("Demo (DEMO-0001)");
+    expect(sameContent(fin, stored)).toBe(true);
   });
 
   it("renders a PDF", async () => {

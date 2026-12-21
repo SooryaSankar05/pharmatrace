@@ -2,13 +2,14 @@ import "server-only";
 import { cache } from "react";
 import { evaluateCase } from "@/lib/clinical/engine";
 import { db } from "@/lib/db";
+import { patientScope } from "./access";
 import { knowledgeBundle } from "@/lib/knowledge";
 import { patientFull, toAdr, toCtx } from "./patients";
 
 /** One investigation with its live evaluation. Cached per request (layout + page share it). */
 export const getCase = cache(async (id: string) => {
-  const inv = await db.investigation.findUnique({
-    where: { id },
+  const inv = await db.investigation.findFirst({
+    where: { id, patient: await patientScope() },
     include: {
       patient: { include: patientFull },
       adrEvent: true,

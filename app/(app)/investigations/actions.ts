@@ -3,14 +3,16 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
-import { audit, clientIp } from "@/lib/audit";
+import { audit } from "@/lib/audit";
 import { verifyPassword } from "@/lib/auth/password";
-import { isLoginLimited, recordLogin } from "@/lib/auth/rateLimit";
+import { isReauthLimited, recordReauth } from "@/lib/auth/rateLimit";
 import { requireVerified } from "@/lib/auth/session";
 import { applyNaranjoOverrides, scoreNaranjo, type NaranjoQid } from "@/lib/clinical/naranjo";
 import { applyWhoOverrides, criteriaValues, suggestWhoUmc, WHO_LABELS, type WhoCriterionId } from "@/lib/clinical/whoUmc";
+import { patientScope } from "@/lib/data/access";
 import { getCase } from "@/lib/data/cases";
 import { snapshotFor } from "@/lib/data/reports";
+import { finaliseSnapshot, sameContent, type ReportSnapshot } from "@/lib/report/snapshot";
 import { db } from "@/lib/db";
 import { assessmentSchema, finaliseSchema, type AssessmentInput } from "@/lib/validation/clinical";
 
@@ -20,7 +22,7 @@ const id = z.string().min(1).max(64);
 export async function startInvestigation(formData: FormData) {
   const user = await requireVerified();
   const adrEventId = id.parse(formData.get("adrEventId"));
-  const adr = await db.adrEvent.findUniqueOrThrow({ where: { id: adrEventId }, select: { patientId: true } });
+  const adr = await db.adrEvent.findUniqueOrThrow({ where: { id: adrEventId, patient: await patientScope() }, select: { patientId: true } });
   const open = await db.investigation.findFirst({ where: { adrEventId, status: { not: "FINALISED" } }, select: { id: true } });
   let invId = open?.id;
   if (!invId) {
@@ -118,25 +120,27 @@ export async function finaliseReport(_: ReportState, formData: FormData): Promis
   });
   if (!parsed.success) return { error: "Check the highlighted fields.", fieldErrors: z.flattenError(parsed.error).fieldErrors };
 
-  const ip = await clientIp();
-  if (await isLoginLimited(user.regNo, ip)) return { error: "Too many failed attempts. Try again later." };
+  if (await isReauthLimited(user.id)) return { error: "Too many failed password attempts. Try again in 15 minutes." };
   const { passwordHash } = await db.user.findUniqueOrThrow({ where: { id: user.id }, select: { passwordHash: true } });
   if (!(await verifyPassword(passwordHash, parsed.data.password))) {
-    await recordLogin(user.regNo, ip, false);
+    await recordReauth(user.id, false);
     await audit({ userId: user.id, action: "LOGIN_FAILED", entityType: "Report", metadata: { context: "finalise re-authentication", investigationId: invId } });
     return { error: "Password not recognised.", fieldErrors: { password: ["Password not recognised"] } };
   }
-  await recordLogin(user.regNo, ip, true);
+  await recordReauth(user.id, true);
 
   const c = await getCase(invId);
   if (!c) return { error: "Investigation not found" };
   const draft = c.inv.reports[0];
   if (c.locked || draft?.status !== "DRAFT") return { error: "Generate a draft report before finalising." };
 
+  // Finalise exactly the draft the pharmacist reviewed; refuse if the case data has changed since.
+  const reviewed = draft.snapshot as unknown as ReportSnapshot;
+  const current = snapshotFor(c, { version: draft.version, status: "DRAFT", preparedBy: { name: user.name, regNo: user.regNo } });
+  if (!sameContent(reviewed, current))
+    return { error: "The case data has changed since this draft was generated. Refresh the draft, review the new PDF, then finalise." };
   const attestedAt = new Date();
-  const by = { name: user.name, regNo: user.regNo };
-  // Rebuilt at the moment of attestation so the frozen report matches what the pharmacist signed off.
-  const snapshot = snapshotFor(c, { version: draft.version, status: "FINALISED", preparedBy: by, final: { assessment: parsed.data.finalAssessment, attestedAt, by } });
+  const snapshot = finaliseSnapshot(reviewed, { assessment: parsed.data.finalAssessment, attestedAt, by: { name: user.name, regNo: user.regNo } });
   const done = await db.$transaction(async (tx) => {
     const r = await tx.report.updateMany({
       where: { id: draft.id, status: "DRAFT" },

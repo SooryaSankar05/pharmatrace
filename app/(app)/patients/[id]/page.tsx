@@ -1,4 +1,4 @@
-import { Activity, FlaskConical, Pencil, Pill, Plus, Trash2 } from "lucide-react";
+import { Activity, FlaskConical, Pencil, Pill, Plus } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -16,7 +16,7 @@ import { assessLiver, hasLiverDisease } from "@/lib/clinical/liver";
 import { assessRenal } from "@/lib/clinical/renal";
 import { adrLocked, getPatientFull, isActiveOn, POLYPHARMACY_THRESHOLD, toCtx } from "@/lib/data/patients";
 import { fmtDate, humanise } from "@/lib/format";
-import { deleteLab } from "../actions";
+import { DeleteLab } from "./delete-lab";
 import { startInvestigation } from "../../investigations/actions";
 
 export const metadata: Metadata = { title: "Patient – PharmaTrace" };
@@ -178,11 +178,3 @@ async function Patient({ params }: { params: PageProps<"/patients/[id]">["params
   );
 }
 
-function DeleteLab({ id, label }: { id: string; label: string }) {
-  return (
-    <form action={deleteLab}>
-      <input type="hidden" name="labId" value={id} />
-      <Button type="submit" size="icon-sm" variant="ghost" aria-label={`Delete result ${label}`}><Trash2 aria-hidden /></Button>
-    </form>
-  );
-}

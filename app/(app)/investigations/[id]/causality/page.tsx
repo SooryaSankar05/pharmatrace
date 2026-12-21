@@ -2,6 +2,7 @@ import { ChevronDown } from "lucide-react";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
+import { LabelMentions } from "@/components/clinical/label-mentions";
 import { StatusBadge, TEMPORAL } from "@/components/clinical/status-badge";
 import { EmptyState } from "@/components/page-header";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -47,7 +48,12 @@ async function Causality({ params }: { params: PageProps<"/investigations/[id]/c
                     {!s.drug && <StatusBadge tone="moderate">Not in knowledge base</StatusBadge>}
                   </span>
                 </summary>
-                <div className="border-t p-4">
+                <div className="space-y-4 border-t p-4">
+                  {!s.drug && c.kb.reaction && (
+                    <Suspense fallback={<Skeleton className="h-20 w-full" />}>
+                      <LabelMentions genericName={s.med.genericName} reactionName={c.kb.reaction.name} terms={[c.kb.reaction.name, ...c.kb.reaction.synonyms]} />
+                    </Suspense>
+                  )}
                   <AssessmentForm
                     investigationId={id}
                     medicationId={s.med.id}

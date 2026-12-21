@@ -7,6 +7,7 @@ import { audit, clientIp } from "@/lib/audit";
 import { hashPassword } from "@/lib/auth/password";
 import { isResetLimited } from "@/lib/auth/rateLimit";
 import { db } from "@/lib/db";
+import { sendMail } from "@/lib/email";
 import {
   forgotSchema, loginSchema, registerSchema, resetSchema,
   type LoginInput, type RegisterInput, type ResetInput,
@@ -62,9 +63,15 @@ export async function forgotPasswordAction(values: { email: string }): Promise<A
     const token = randomBytes(32).toString("base64url");
     await db.passwordResetToken.create({ data: { tokenHash: sha256(token), userId: user.id, expiresAt: new Date(Date.now() + RESET_TTL_MS) } });
     const link = `${process.env.APP_URL ?? "http://localhost:3000"}/reset-password?token=${token}`;
-    // shortcut: no email provider; dev logs the link. Wire an email service before production.
-    if (process.env.NODE_ENV !== "production") console.info(`[PharmaTrace] Password reset link for ${user.email}: ${link}`);
-    await audit({ userId: user.id, action: "PASSWORD_RESET_REQUEST", entityType: "User", entityId: user.id, ip });
+    const minutes = Math.round(RESET_TTL_MS / 60_000);
+    const delivered = await sendMail({
+      to: user.email,
+      subject: "PharmaTrace password reset",
+      text: `A password reset was requested for your PharmaTrace account.\n\nReset your password: ${link}\n\nThe link expires in ${minutes} minutes and can be used once. If you did not request this, ignore this email.`,
+      html: `<p>A password reset was requested for your PharmaTrace account.</p><p><a href="${link}">Reset your password</a></p><p>The link expires in ${minutes} minutes and can be used once. If you did not request this, ignore this email.</p>`,
+    });
+    // The response stays generic either way, so it never reveals whether the account exists.
+    await audit({ userId: user.id, action: "PASSWORD_RESET_REQUEST", entityType: "User", entityId: user.id, ip, metadata: { delivered } });
   }
   return { ok: true, message: GENERIC_RESET };
 }

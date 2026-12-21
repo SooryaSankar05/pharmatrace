@@ -141,7 +141,7 @@ async function seedCase(c: Case, demoUserId: string) {
   })));
   const p = await db.patient.create({
     data: {
-      pseudoId: c.pseudoId, ageYears: c.age, sex: c.sex, weightKg: c.weightKg, heightCm: c.heightCm,
+      pseudoId: c.pseudoId, createdById: demoUserId, ageYears: c.age, sex: c.sex, weightKg: c.weightKg, heightCm: c.heightCm,
       conditions: { create: conditions },
       allergies: { create: (c.allergies ?? []).map(([allergen, reactionType]) => ({ allergen, reactionType })) },
       labs: { create: c.labs.map(([code, name, value, unit, at, refLow, refHigh]) => ({ code, name, value, unit, takenAt: day(at), refLow, refHigh })) },

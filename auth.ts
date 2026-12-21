@@ -1,3 +1,4 @@
+import { purgeStale } from "@/lib/auth/rateLimit";
 import NextAuth, { CredentialsSignin, type DefaultSession } from "next-auth";
 import Credentials from "next-auth/providers/credentials";
 import { audit, clientIp } from "@/lib/audit";
@@ -66,7 +67,8 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
   callbacks: {
     async jwt({ token, user }) {
       if (user?.id) {
-        // Sign-in: create the server-side session row the token points to.
+        // Sign-in: housekeeping, then create the server-side session row the token points to.
+        await purgeStale();
         const s = await db.session.create({
           data: { userId: user.id, expiresAt: new Date(Date.now() + SESSION_MAX_AGE_S * 1000), ip: await clientIp() },
         });

@@ -42,6 +42,12 @@ export function buildSnapshot(x: ReportInput) {
   const { evaluation: ev, adr, kb } = x;
   const name = (id?: string | null) => x.meds.find((m) => m.id === id)?.genericName ?? "—";
   const renal = ev.renal;
+  // Only the labels this case actually draws on: the patient's medicines, interactions found and alternatives.
+  const citedSources = new Set([
+    ...x.meds.flatMap((m) => (kb.drugs[m.id] ? [kb.drugs[m.id]!.sourceKey] : [])),
+    ...ev.interactions.flatMap((f) => f.interaction.evidence.map((e) => e.sourceKey)),
+    ...ev.alternatives.flatMap((a) => (a.evidence ? [a.evidence.sourceKey] : [])),
+  ]);
   const liver = ev.liver;
 
   return {
@@ -123,8 +129,23 @@ export function buildSnapshot(x: ReportInput) {
     final: x.final
       ? { assessment: x.final.assessment, attestedAt: fmtDateTime(x.final.attestedAt), by: `${x.final.by.name} (${x.final.by.regNo})` }
       : null,
-    sources: Object.values(kb.sources).filter((s) => !!s).map((s) => ({ title: s!.title, url: s!.url, effective: s!.effectiveTime })),
+    sources: [...citedSources].map((k) => kb.sources[k]).filter((s) => !!s).map((s) => ({ title: s!.title, url: s!.url, effective: s!.effectiveTime })),
   };
 }
 
 export type ReportSnapshot = ReturnType<typeof buildSnapshot>;
+
+/** Same clinical content? Ignores report metadata (number, timestamps, author) and the final block. */
+export function sameContent(a: ReportSnapshot, b: ReportSnapshot) {
+  const body = (s: ReportSnapshot) => JSON.stringify({ ...s, meta: null, final: null });
+  return body(a) === body(b);
+}
+
+/** The reviewed draft, unchanged apart from status and the pharmacist's attested assessment. */
+export function finaliseSnapshot(draft: ReportSnapshot, f: NonNullable<ReportInput["final"]>): ReportSnapshot {
+  return {
+    ...draft,
+    meta: { ...draft.meta, status: "FINALISED" },
+    final: { assessment: f.assessment, attestedAt: fmtDateTime(f.attestedAt), by: `${f.by.name} (${f.by.regNo})` },
+  };
+}

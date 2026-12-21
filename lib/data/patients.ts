@@ -1,6 +1,7 @@
 import "server-only";
 import type { Adr, PatientCtx } from "@/lib/clinical/types";
 import { db } from "@/lib/db";
+import { patientScope } from "./access";
 import type { AdrEvent, Prisma } from "@/lib/generated/prisma/client";
 
 /** "Polypharmacy" on the dashboard: this many or more medicines active today. */
@@ -16,7 +17,7 @@ export const patientFull = {
 
 export type PatientFull = Prisma.PatientGetPayload<{ include: typeof patientFull }>;
 
-export const getPatientFull = (id: string) => db.patient.findUnique({ where: { id }, include: patientFull });
+export const getPatientFull = async (id: string) => db.patient.findFirst({ where: { id, ...(await patientScope()) }, include: patientFull });
 
 export const toCtx = (p: PatientFull): PatientCtx => ({
   ageYears: p.ageYears, sex: p.sex, weightKg: p.weightKg, heightCm: p.heightCm, egfrOverride: p.egfrOverride,

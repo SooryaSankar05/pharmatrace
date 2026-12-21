@@ -5,6 +5,7 @@ import { Alert, AlertDescription } from "@/components/ui/alert";
 import { PageHeader } from "@/components/page-header";
 import { Skeleton } from "@/components/ui/skeleton";
 import { requireVerified } from "@/lib/auth/session";
+import { patientScope } from "@/lib/data/access";
 import { adrLocked } from "@/lib/data/patients";
 import { db } from "@/lib/db";
 import { isoDay } from "@/lib/format";
@@ -25,9 +26,10 @@ export default function EditAdrPage(props: PageProps<"/patients/[id]/adr/[adrId]
 async function EditAdr({ params }: PageProps<"/patients/[id]/adr/[adrId]/edit">) {
   await requireVerified();
   const { id, adrId } = await params;
+  const scope = await patientScope();
   const [a, meds] = await Promise.all([
-    db.adrEvent.findUnique({ where: { id: adrId, patientId: id }, include: { investigations: { select: { status: true } }, patient: { select: { pseudoId: true } } } }),
-    db.medication.findMany({ where: { patientId: id }, orderBy: { startDate: "asc" } }),
+    db.adrEvent.findFirst({ where: { id: adrId, patientId: id, patient: scope }, include: { investigations: { select: { status: true } }, patient: { select: { pseudoId: true } } } }),
+    db.medication.findMany({ where: { patientId: id, patient: scope }, orderBy: { startDate: "asc" } }),
   ]);
   if (!a) notFound();
   const reactions = (await knowledge.listReactions()).map((r) => ({ key: r.key, name: r.name }));
