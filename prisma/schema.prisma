@@ -1,0 +1,323 @@
+// PharmaTrace data model.
+// To move to PostgreSQL: set provider = "postgresql", point DATABASE_URL at Postgres,
+// and swap the driver adapter in lib/db.ts (see README).
+
+generator client {
+  provider = "prisma-client"
+  output   = "../lib/generated/prisma"
+}
+
+datasource db {
+  provider = "sqlite"
+}
+
+// ───────────── Enums ─────────────
+
+enum Role {
+  PHARMACIST
+  ADMIN
+}
+
+enum VerificationStatus {
+  PENDING
+  VERIFIED
+  SUSPENDED
+}
+
+enum Sex {
+  MALE
+  FEMALE
+}
+
+enum AdrSeverity {
+  MILD
+  MODERATE
+  SEVERE
+  LIFE_THREATENING
+}
+
+enum DechallengeOutcome {
+  IMPROVED
+  NOT_IMPROVED
+  UNKNOWN
+}
+
+enum RechallengeOutcome {
+  RECURRED
+  DID_NOT_RECUR
+  UNKNOWN
+}
+
+enum InvestigationStatus {
+  DRAFT
+  IN_PROGRESS
+  AWAITING_REVIEW
+  FINALISED
+}
+
+enum WhoUmcCategory {
+  CERTAIN
+  PROBABLE
+  POSSIBLE
+  UNLIKELY
+  CONDITIONAL
+  UNASSESSABLE
+}
+
+enum ReportStatus {
+  DRAFT
+  FINALISED
+}
+
+// ───────────── Auth & audit ─────────────
+
+model User {
+  id                 String             @id @default(cuid())
+  regNo              String             @unique
+  email              String             @unique
+  name               String
+  passwordHash       String
+  role               Role               @default(PHARMACIST)
+  verificationStatus VerificationStatus @default(PENDING)
+  createdAt          DateTime           @default(now())
+  updatedAt          DateTime           @updatedAt
+
+  sessions        Session[]
+  resetTokens     PasswordResetToken[]
+  auditLogs       AuditLog[]
+  investigations  Investigation[]
+  finalisedReports Report[]           @relation("FinalisedBy")
+}
+
+// Backs the Auth.js JWT: the token only carries Session.id, checked on every request,
+// so deleting the row (logout, suspension, password change) revokes access immediately.
+model Session {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+  ip        String?
+  userAgent String?
+
+  @@index([userId])
+}
+
+model PasswordResetToken {
+  id        String    @id @default(cuid())
+  tokenHash String    @unique
+  userId    String
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime  @default(now())
+}
+
+model LoginAttempt {
+  id        String   @id @default(cuid())
+  key       String // ip + normalised regNo
+  success   Boolean
+  createdAt DateTime @default(now())
+
+  @@index([key, createdAt])
+}
+
+model AuditLog {
+  id         String   @id @default(cuid())
+  userId     String?
+  user       User?    @relation(fields: [userId], references: [id], onDelete: SetNull)
+  action     String // VIEW | CREATE | UPDATE | DELETE | OVERRIDE | FINALISE | LOGIN | LOGIN_FAILED | VERIFY ...
+  entityType String
+  entityId   String?
+  metadata   Json?
+  ip         String?
+  createdAt  DateTime @default(now())
+
+  @@index([entityType, entityId])
+  @@index([userId, createdAt])
+}
+
+// ───────────── Patient ─────────────
+
+// Pseudonymous only: no names, addresses or phone numbers are stored anywhere.
+model Patient {
+  id         String   @id @default(cuid())
+  pseudoId   String   @unique
+  ageYears   Int
+  sex        Sex
+  weightKg   Float?
+  heightCm   Float?
+  // Manual eGFR override; the calculated value is never stored, it is derived from labs.
+  egfrOverride       Float?
+  egfrOverrideReason String?
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  conditions     Condition[]
+  allergies      Allergy[]
+  labs           LabResult[]
+  medications    Medication[]
+  adrEvents      AdrEvent[]
+  interventions  Intervention[]
+  investigations Investigation[]
+}
+
+model Condition {
+  id        String    @id @default(cuid())
+  patientId String
+  patient   Patient   @relation(fields: [patientId], references: [id], onDelete: Cascade)
+  name      String
+  conditionKey String? // knowledge-provider key, for alternative-cause mapping
+  onsetDate DateTime?
+  active    Boolean   @default(true)
+}
+
+model Allergy {
+  id           String  @id @default(cuid())
+  patientId    String
+  patient      Patient @relation(fields: [patientId], references: [id], onDelete: Cascade)
+  allergen     String
+  reactionType String
+}
+
+// All labs, including creatinine and LFTs. `code` is a standard key (CREATININE, ALT, AST,
+// ALP, BILIRUBIN, ALBUMIN, INR, CK, ...) used by the clinical engine; free-text labs have none.
+model LabResult {
+  id        String   @id @default(cuid())
+  patientId String
+  patient   Patient  @relation(fields: [patientId], references: [id], onDelete: Cascade)
+  code      String?
+  name      String
+  value     Float
+  unit      String
+  refLow    Float?
+  refHigh   Float?
+  takenAt   DateTime
+
+  @@index([patientId, code, takenAt])
+}
+
+model Medication {
+  id          String    @id @default(cuid())
+  patientId   String
+  patient     Patient   @relation(fields: [patientId], references: [id], onDelete: Cascade)
+  drugKey     String? // knowledge-provider key; null = not in the knowledge base
+  genericName String
+  brandName   String?
+  strength    String?
+  dosageForm  String?
+  dose        String
+  frequency   String
+  route       String
+  indication  String?
+  startDate   DateTime
+  stopDate    DateTime? // null = ongoing
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  doseChanges DoseChange[]
+  suspects    SuspectAssessment[]
+}
+
+model DoseChange {
+  id           String     @id @default(cuid())
+  medicationId String
+  medication   Medication @relation(fields: [medicationId], references: [id], onDelete: Cascade)
+  date         DateTime
+  oldDose      String
+  newDose      String
+  reason       String?
+}
+
+model AdrEvent {
+  id                   String              @id @default(cuid())
+  patientId            String
+  patient              Patient             @relation(fields: [patientId], references: [id], onDelete: Cascade)
+  reactionName         String
+  reactionKey          String? // knowledge-provider reaction key
+  manifestations       String
+  onsetDate            DateTime
+  durationDays         Int?
+  severity             AdrSeverity
+  seriousness          Json // string[] of seriousness criteria
+  relatedLabFindings   String?
+  previousSimilar      String?
+  dechallengeDone      Boolean             @default(false)
+  dechallengeOutcome   DechallengeOutcome?
+  dechallengeDrugId    String?
+  rechallengeDone      Boolean             @default(false)
+  rechallengeOutcome   RechallengeOutcome?
+  rechallengeDrugId    String?
+  // Set when the reaction worsened after a later-started drug (temporal rule C).
+  worsenedAfterDrugIds Json?
+  createdAt            DateTime            @default(now())
+  updatedAt            DateTime            @updatedAt
+
+  investigations Investigation[]
+}
+
+model Intervention {
+  id          String   @id @default(cuid())
+  patientId   String
+  patient     Patient  @relation(fields: [patientId], references: [id], onDelete: Cascade)
+  date        DateTime
+  description String
+}
+
+// ───────────── Investigation ─────────────
+
+model Investigation {
+  id             String              @id @default(cuid())
+  patientId      String
+  patient        Patient             @relation(fields: [patientId], references: [id], onDelete: Cascade)
+  adrEventId     String
+  adrEvent       AdrEvent            @relation(fields: [adrEventId], references: [id], onDelete: Cascade)
+  createdById    String
+  createdBy      User                @relation(fields: [createdById], references: [id])
+  status         InvestigationStatus @default(DRAFT)
+  currentStep    String              @default("timeline")
+  engineSnapshot Json? // last engine output (interactions, organ, alternatives, missing info)
+  createdAt      DateTime            @default(now())
+  updatedAt      DateTime            @updatedAt
+
+  suspects SuspectAssessment[]
+  reports  Report[]
+}
+
+model SuspectAssessment {
+  id              String          @id @default(cuid())
+  investigationId String
+  investigation   Investigation   @relation(fields: [investigationId], references: [id], onDelete: Cascade)
+  medicationId    String
+  medication      Medication      @relation(fields: [medicationId], references: [id], onDelete: Cascade)
+  // { [q1..q10]: { answer: YES|NO|DONT_KNOW, prefillSource?: string, overridden: boolean } }
+  naranjoAnswers  Json
+  naranjoScore    Int
+  // { [criterion]: MET|UNMET|UNKNOWN }
+  whoUmcCriteria  Json
+  whoUmcSuggested WhoUmcCategory?
+  whoUmcConfirmed WhoUmcCategory?
+  rankScore       Float?
+  rankBreakdown   Json?
+  updatedAt       DateTime        @updatedAt
+
+  @@unique([investigationId, medicationId])
+}
+
+model Report {
+  id              String        @id @default(cuid())
+  reportNo        String        @unique // human-readable report ID shown in header/footer
+  investigationId String
+  investigation   Investigation @relation(fields: [investigationId], references: [id], onDelete: Cascade)
+  version         Int
+  status          ReportStatus  @default(DRAFT)
+  snapshot        Json // frozen report content; the PDF is always rendered from this
+  finalAssessment String?
+  attestedAt      DateTime?
+  finalisedAt     DateTime?
+  finalisedById   String?
+  finalisedBy     User?         @relation("FinalisedBy", fields: [finalisedById], references: [id])
+  createdAt       DateTime      @default(now())
+
+  @@unique([investigationId, version])
+}
