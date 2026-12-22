@@ -194,3 +194,9 @@ scripts/                  maintenance scripts (FDA label snapshot fetcher)
 
 - Patients cannot be shared or handed over between pharmacists (owner + admins only; no teams).
 - The openFDA label check is cached per server process for 24 hours.
+
+## License
+
+[MIT](LICENSE). The licence covers the code only. PharmaTrace is a demonstration, not a medical device: its
+knowledge base is unverified, and it must not be used for real clinical decisions without validated drug data
+and the appropriate regulatory approval.
