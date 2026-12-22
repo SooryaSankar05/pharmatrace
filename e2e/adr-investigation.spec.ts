@@ -23,7 +23,7 @@ test("demo login → worked case → run investigation → download PDF", async 
 
   await page.getByRole("link", { name: /Next: PDF report/ }).click();
   await page.getByRole("button", { name: "Generate draft report" }).click();
-  await expect(page.getByRole("status").filter({ hasText: /Draft .* created/ })).toBeVisible();
+  await expect(page.getByRole("status").filter({ hasText: /Draft .* created/ })).toBeVisible({ timeout: 30_000 }); // snapshot + remote DB round trips
 
   const [download] = await Promise.all([page.waitForEvent("download"), page.getByRole("link", { name: "Download draft PDF" }).click()]);
   expect(download.suggestedFilename()).toMatch(/^ADR-PT1001-.+-V1-DRAFT\.pdf$/);
