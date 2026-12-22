@@ -1,18 +1,22 @@
 // Synthetic demo data only – no real patients. Idempotent: safe to run repeatedly.
 // Dates are relative to today so the demo always looks current.
+//   --if-empty  seed only when the database has no users (first deployment); never touches existing data
+//   --e2e       also delete accounts created by the end-to-end tests (@e2e.pharmatrace.test)
+// SEED_ADMIN_PASSWORD sets the admin password (required outside local development; never use the default publicly).
 import "dotenv/config";
 import { hash } from "@node-rs/argon2";
 import { PrismaBetterSqlite3 } from "@prisma/adapter-better-sqlite3";
-import { PrismaClient, type Prisma } from "../lib/generated/prisma/client";
-import { demoKnowledge } from "../lib/knowledge/demo";
+import { PrismaClient, type Prisma } from "../src/lib/generated/prisma/client";
+import { demoKnowledge } from "../src/lib/knowledge/demo";
 
 const db = new PrismaClient({ adapter: new PrismaBetterSqlite3({ url: process.env.DATABASE_URL ?? "file:./dev.db" }) });
 
 const USERS = [
   { regNo: "DEMO-0001", email: "demo@pharmatrace.test", name: "Demo Pharmacist", password: "Demo@1234", role: "PHARMACIST", verificationStatus: "VERIFIED" },
-  { regNo: "ADMIN-0001", email: "admin@pharmatrace.test", name: "Demo Administrator", password: "Admin@1234", role: "ADMIN", verificationStatus: "VERIFIED" },
-  { regNo: "PEND-0002", email: "pending@pharmatrace.test", name: "Pending Pharmacist", password: "Pending@1234", role: "PHARMACIST", verificationStatus: "PENDING" },
+  { regNo: "ADMIN-0001", email: "admin@pharmatrace.test", name: "Administrator", password: process.env.SEED_ADMIN_PASSWORD || "Admin@1234", role: "ADMIN", verificationStatus: "VERIFIED" },
 ] as const;
+
+export const E2E_EMAIL_DOMAIN = "@e2e.pharmatrace.test";
 
 const today = new Date(new Date().toISOString().slice(0, 10) + "T00:00:00Z");
 const day = (offset: number) => new Date(today.getTime() + offset * 86_400_000);
@@ -158,6 +162,14 @@ async function seedCase(c: Case, demoUserId: string) {
 }
 
 async function main() {
+  if (process.argv.includes("--if-empty") && (await db.user.count()) > 0) {
+    console.log("Database already has users – seed skipped.");
+    return;
+  }
+  if (process.argv.includes("--e2e")) {
+    const { count } = await db.user.deleteMany({ where: { email: { endsWith: E2E_EMAIL_DOMAIN } } });
+    if (count) console.log(`Removed ${count} end-to-end test account(s).`);
+  }
   for (const { password, ...u } of USERS) {
     const passwordHash = await hash(password);
     // Reset demo accounts to their documented state on every seed.

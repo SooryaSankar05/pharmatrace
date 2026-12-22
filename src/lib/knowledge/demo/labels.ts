@@ -14,7 +14,7 @@ export type LabelSnapshot = {
 };
 
 // Server-only: label snapshots are read from disk (written by scripts/fetch-labels.mts).
-const dir = path.join(process.cwd(), "lib/knowledge/demo/labels");
+const dir = path.join(process.cwd(), "src/lib/knowledge/demo/labels");
 export const LABELS: Record<string, LabelSnapshot> = Object.fromEntries(
   readdirSync(dir)
     .filter((f) => f.endsWith(".json"))

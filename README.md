@@ -30,6 +30,7 @@ npm 11 blocks dependency install scripts until approved. If `npm install` warns 
 | `AUTH_SECRET` | yes | Auth.js signing secret – generate with `npx auth secret` |
 | `APP_URL` | yes | Base URL for password-reset links |
 | `RESEND_API_KEY`, `EMAIL_FROM` | production | Send password-reset emails through the [Resend](https://resend.com) HTTP API. `EMAIL_FROM` must use a domain verified in Resend. Without them, development logs the link to the server console and production sends nothing (and logs an error). |
+| `SEED_ADMIN_PASSWORD` | deployed | Admin password set by the seed. Locally it defaults to `Admin@1234`; any shared or public database must use a strong value |
 | `OPENFDA_API_KEY` | no | Optional openFDA key for higher rate limits on the live label check |
 
 No secrets are committed; `.env` is git-ignored.
@@ -42,7 +43,6 @@ No secrets are committed; `.env` is git-ignored.
 |---|---|---|---|
 | Pharmacist | `DEMO-0001` | `demo@pharmatrace.test` | `Demo@1234` |
 | Admin | `ADMIN-0001` | `admin@pharmatrace.test` | `Admin@1234` |
-| Pending pharmacist | `PEND-0002` | `pending@pharmatrace.test` | `Pending@1234` |
 
 Each patient belongs to the pharmacist who registered them; admins see all patients. The seeded patients belong
 to the demo pharmacist.
@@ -69,20 +69,24 @@ On Windows, run Vitest from PowerShell or cmd: under Git Bash it fails to load i
 ## Architecture
 
 ```
-app/(auth)/            login, register, forgot/reset password
-app/(app)/             authenticated shell (sidebar → drawer on mobile, decision-support banner)
-  dashboard/           KPIs and recent cases
-  patients/            registration, labs (µmol/L ↔ mg/dL, live eGFR/CrCl), medications, ADRs
-  investigations/[id]/ timeline → interactions → organ → alternatives → causality → ranking → report
-  admin/               pharmacist verification, audit log (ADMIN only)
-app/api/reports/[reportId]/pdf   PDF download, rendered from the report's frozen snapshot
-lib/clinical/          pure, tested modules: renal (CKD-EPI 2021, Cockcroft–Gault, KDIGO), liver (R ratio,
-                       Hy's law), temporal logic, interactions, alternatives, Naranjo, WHO-UMC, ranking, engine
-lib/knowledge/         KnowledgeProvider interface + DemoKnowledgeProvider (demo/) with FDA label snapshots
-lib/report/            report snapshot builder and @react-pdf/renderer document
-lib/data/              server-only data access (getCase evaluates an investigation from current data)
-lib/auth/, auth.ts, proxy.ts   Auth.js credentials + argon2, DB sessions, rate limiting, route protection
-prisma/                schema, migrations, seed
+src/
+  app/(auth)/             login, register, forgot/reset password
+  app/(app)/              authenticated shell (sidebar → drawer on mobile, decision-support banner)
+    dashboard/            KPIs and recent cases
+    patients/             registration, labs (µmol/L ↔ mg/dL, live eGFR/CrCl), medications, ADRs
+    investigations/[id]/  timeline → interactions → organ → alternatives → causality → ranking → report
+    admin/                pharmacist verification, audit log (ADMIN only)
+  app/api/reports/[reportId]/pdf   PDF download, rendered from the report's frozen snapshot
+  components/             UI primitives (ui/), clinical widgets (clinical/), form fields, app shell
+  lib/clinical/           pure, tested modules: renal (CKD-EPI 2021, Cockcroft–Gault, KDIGO), liver (R ratio,
+                          Hy's law), temporal logic, interactions, alternatives, Naranjo, WHO-UMC, ranking, engine
+  lib/knowledge/          KnowledgeProvider interface, DemoKnowledgeProvider (demo/), openFDA label check
+  lib/report/             report snapshot builder and @react-pdf/renderer document
+  lib/data/               server-only data access and per-user access scope
+  lib/auth/, auth.ts, proxy.ts   Auth.js credentials + argon2, DB sessions, rate limiting, route protection
+prisma/                   schema, migrations, seed
+e2e/                      Playwright end-to-end tests
+scripts/                  maintenance scripts (FDA label snapshot fetcher)
 ```
 
 - **Live evaluation.** `evaluateCase` recomputes everything from the recorded data each time. Only the
@@ -95,7 +99,7 @@ prisma/                schema, migrations, seed
   attestation to exactly the draft the pharmacist reviewed (it is refused if the case data changed since the draft
   was generated), locks the investigation and removes the DRAFT watermark. An amendment unlocks the
   investigation, and the next draft is a new version; finalised versions never change.
-- **Access.** `patientScope()` (lib/data/access.ts) limits every patient, investigation and report query to the
+- **Access.** `patientScope()` (src/lib/data/access.ts) limits every patient, investigation and report query to the
   owner's patients (all patients for admins); other records return "not found".
 - **Security.** Server-side checks in every page, action and route (`requireVerified` / `apiRequireVerified`);
   generic login errors; DB-backed rate limiting (password re-entry at finalisation has its own counter);
@@ -105,7 +109,7 @@ prisma/                schema, migrations, seed
 ### Switching to PostgreSQL
 
 1. In `prisma/schema.prisma` set `provider = "postgresql"`.
-2. `npm install @prisma/adapter-pg` and use `PrismaPg` in place of `PrismaBetterSqlite3` in `lib/db.ts`.
+2. `npm install @prisma/adapter-pg` and use `PrismaPg` in place of `PrismaBetterSqlite3` in `src/lib/db.ts`.
 3. Point `DATABASE_URL` at Postgres, delete `prisma/migrations`, run `npx prisma migrate dev --name init`.
 
 ## Clinical data limitations
@@ -114,7 +118,7 @@ prisma/                schema, migrations, seed
 
 - All drug knowledge comes through `KnowledgeProvider`. The only implementation is `DemoKnowledgeProvider`:
   16 medicines, 13 interactions and a few condition-related risk mappings. Every entry quotes a US FDA label
-  (DailyMed SPL snapshot in `lib/knowledge/demo/labels/`, with set ID and effective date), and
+  (DailyMed SPL snapshot in `src/lib/knowledge/demo/labels/`, with set ID and effective date), and
   `evidence.test.ts` checks that each quote appears verbatim in its label. Every entry is `verified: false`:
   none has been reviewed by a clinician or against a current validated reference.
 - Anything not in the labels is left out on purpose. Characteristic latencies are mostly absent, so many

@@ -1,6 +1,6 @@
 // Snapshots FDA label sections (via the public openFDA API) for the demo knowledge base.
-// Every curated fact in lib/knowledge/demo/drugs.ts must quote text found in these snapshots;
-// lib/knowledge/demo/evidence.test.ts enforces that.
+// Every curated fact in src/lib/knowledge/demo/drugs.ts must quote text found in these snapshots;
+// src/lib/knowledge/demo/evidence.test.ts enforces that.
 // Run: npx tsx scripts/fetch-labels.ts
 import { writeFileSync, mkdirSync } from "node:fs";
 
@@ -64,7 +64,7 @@ async function pick(d: (typeof DRUGS)[number]): Promise<Label | undefined> {
   return generic.sort((a, b) => score(b) - score(a))[0];
 }
 
-mkdirSync("lib/knowledge/demo/labels", { recursive: true });
+mkdirSync("src/lib/knowledge/demo/labels", { recursive: true });
 for (const d of DRUGS) {
   const l = await pick(d);
   if (!l) {
@@ -84,6 +84,6 @@ for (const d of DRUGS) {
     fetchedAt: new Date().toISOString().slice(0, 10),
     sections,
   };
-  writeFileSync(`lib/knowledge/demo/labels/${d.key}.json`, JSON.stringify(out, null, 1));
+  writeFileSync(`src/lib/knowledge/demo/labels/${d.key}.json`, JSON.stringify(out, null, 1));
   console.log(d.key.padEnd(15), l.set_id, l.effective_time, out.title, Object.keys(sections).join(","));
 }

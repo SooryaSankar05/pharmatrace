@@ -2,7 +2,9 @@ import { expect, test, type Page } from "@playwright/test";
 
 const DEMO = { regNo: "DEMO-0001", email: "demo@pharmatrace.test", password: "Demo@1234" };
 const ADMIN = { regNo: "ADMIN-0001", email: "admin@pharmatrace.test", password: "Admin@1234" };
-const PENDING = { regNo: "PEND-0002", email: "pending@pharmatrace.test", password: "Pending@1234" };
+// A fresh pharmacist per run; global-setup deletes accounts on this domain.
+const stamp = Date.now().toString(36).toUpperCase();
+const PENDING = { regNo: `E2E-${stamp}`, email: `e2e-${stamp.toLowerCase()}@e2e.pharmatrace.test`, password: "E2e@pass1234", name: `E2E Pharmacist ${stamp}` };
 
 async function login(page: Page, c: { regNo: string; email: string; password: string }) {
   await page.goto("/login");
@@ -52,6 +54,14 @@ test("non-admins cannot open admin pages", async ({ page }) => {
 
 test("pending pharmacist sees the verification screen; admin verifies them", async ({ browser }) => {
   const pending = await browser.newPage();
+  await pending.goto("/register");
+  await pending.getByLabel("Pharmacist registration number").fill(PENDING.regNo);
+  await pending.getByLabel("Full name").fill(PENDING.name);
+  await pending.getByLabel("Work email").fill(PENDING.email);
+  await pending.getByLabel("Password", { exact: true }).fill(PENDING.password);
+  await pending.getByLabel("Confirm password").fill(PENDING.password);
+  await pending.getByRole("button", { name: "Register" }).click();
+  await expect(pending.getByRole("status")).toBeVisible();
   await login(pending, PENDING);
   await expect(pending.getByText("Verification pending")).toBeVisible();
   await pending.goto("/dashboard");
@@ -60,8 +70,8 @@ test("pending pharmacist sees the verification screen; admin verifies them", asy
   const admin = await browser.newPage();
   await login(admin, ADMIN);
   await admin.getByRole("link", { name: "Pharmacists" }).first().click();
-  await admin.getByRole("button", { name: "Verify Pending Pharmacist (PEND-0002)" }).first().click();
-  await expect(admin.getByRole("button", { name: "Suspend Pending Pharmacist (PEND-0002)" }).first()).toBeVisible();
+  await admin.getByRole("button", { name: `Verify ${PENDING.name} (${PENDING.regNo})` }).first().click();
+  await expect(admin.getByRole("button", { name: `Suspend ${PENDING.name} (${PENDING.regNo})` }).first()).toBeVisible();
 
   await pending.goto("/dashboard");
   await expect(pending.getByRole("heading", { name: "Dashboard", level: 1 })).toBeVisible();
@@ -79,8 +89,8 @@ test("pending pharmacist sees the verification screen; admin verifies them", asy
   await admin.goto("/admin/pharmacists");
 
   // Suspension signs them out immediately.
-  await admin.getByRole("button", { name: "Suspend Pending Pharmacist (PEND-0002)" }).first().click();
-  await expect(admin.getByRole("button", { name: "Reinstate Pending Pharmacist (PEND-0002)" }).first()).toBeVisible();
+  await admin.getByRole("button", { name: `Suspend ${PENDING.name} (${PENDING.regNo})` }).first().click();
+  await expect(admin.getByRole("button", { name: `Reinstate ${PENDING.name} (${PENDING.regNo})` }).first()).toBeVisible();
   await pending.goto("/dashboard");
   await expect(pending).toHaveURL(/\/login/);
 
