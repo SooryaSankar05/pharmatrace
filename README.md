@@ -8,6 +8,48 @@ explanations, Naranjo and WHO-UMC causality, a transparent suspect ranking) and 
 report. It never states that a medicine *caused* a reaction, never recommends stopping or changing a medicine,
 and a report is only finalised after the pharmacist writes their own assessment, attests and re-enters their password.
 
+**Live demo:** https://pharmatrace-iota.vercel.app. Sign in with `DEMO-0001` / `demo@pharmatrace.test` /
+`Demo@1234` (synthetic patients only – do not enter real patient data).
+
+![Dashboard](docs/screenshots/dashboard.png)
+
+## Features
+
+- **Ten-step investigation workflow:** patient registration → medication history → ADR recording → timeline →
+  interactions → renal/hepatic function → alternative causes → Naranjo + WHO-UMC → suspect ranking → PDF report.
+- **Medication timeline** with the ADR onset, dose changes, lab results and the medicines taken before onset.
+- **Drug–drug interactions** quoted verbatim from FDA labels, with severity, timing and relevance to the reaction.
+- **Renal and hepatic function:** CKD-EPI 2021 eGFR, Cockcroft–Gault CrCl, KDIGO stage, R ratio and Hy's law.
+- **Causality:** Naranjo and WHO-UMC answers pre-filled from the record, each with its basis; the pharmacist
+  reviews every answer and confirms the WHO-UMC category.
+- **Transparent suspect ranking** with a visible score breakdown, worded as "possible/probable contributor".
+- **Versioned PDF reports:** draft → finalised (written assessment, attestation, password re-entry) → amendments.
+- **Security and audit:** verified-pharmacist access, per-owner patient records, rate limiting, an append-only
+  audit log, and an admin area for verifying pharmacists.
+- **Responsive UI:** sidebar on desktop, drawer navigation and stacked cards on phones.
+
+## Screenshots
+
+| Sign in | Patient record |
+|---|---|
+| ![Sign in](docs/screenshots/login.png) | ![Patient](docs/screenshots/patient.png) |
+| **Medication timeline** | **Drug–drug interactions** |
+| ![Timeline](docs/screenshots/timeline.png) | ![Interactions](docs/screenshots/interactions.png) |
+| **Suspect ranking** | **Finalised PDF report** |
+| ![Ranking](docs/screenshots/ranking.png) | ![Report](docs/screenshots/report-page1.png) |
+
+<p>
+  <img src="docs/screenshots/mobile-dashboard.png" alt="Dashboard on a phone" width="240">
+  <img src="docs/screenshots/mobile-investigation.png" alt="Investigation on a phone" width="240">
+  <img src="docs/screenshots/report-final.png" alt="Pharmacist final assessment in the PDF" width="340">
+</p>
+
+## Tech stack
+
+Next.js 16 (App Router, Cache Components) · React 19 · TypeScript (strict) · Tailwind CSS 4 + shadcn/ui ·
+Prisma 7 + PostgreSQL (Neon) · Auth.js v5 with argon2 · @react-pdf/renderer · Zod · Vitest · Playwright ·
+deployed on Vercel.
+
 ## Setup
 
 Requires Node.js 20+ (developed on Node 26), npm 11+ and a PostgreSQL database. A free
@@ -38,14 +80,17 @@ npm 11 blocks dependency install scripts until approved. If `npm install` warns 
 
 No secrets are committed; `.env` is git-ignored.
 
-### Demo login
+### Demo login (local)
 
 **Demo account – synthetic data only.** All patients are fictional and identified only by a pseudonymous ID.
 
 | Role | Registration no. | Email | Password |
 |---|---|---|---|
 | Pharmacist | `DEMO-0001` | `demo@pharmatrace.test` | `Demo@1234` |
-| Admin | `ADMIN-0001` | `admin@pharmatrace.test` | `Admin@1234` |
+| Admin | `ADMIN-0001` | `admin@pharmatrace.test` | `Admin@1234` (local only) |
+
+On a deployed site the admin password is whatever `SEED_ADMIN_PASSWORD` is set to; the deploy refuses the
+documented default and replaces it if a database still has it.
 
 Each patient belongs to the pharmacist who registered them; admins see all patients. The seeded patients belong
 to the demo pharmacist.
@@ -109,7 +154,7 @@ scripts/                  maintenance scripts (FDA label snapshot fetcher)
   expired sessions and old attempt rows are purged at each sign-in; Auth.js CSRF protection plus Next.js same-origin checks on server
   actions; append-only audit log (logins, views, edits, overrides, finalisation, exports).
 
-### Deploying (Vercel + Neon)
+## Deploying (Vercel + Neon)
 
 1. Import the GitHub repository in Vercel.
 2. In the project's **Storage** tab add a Neon database; it sets `DATABASE_URL` and `DATABASE_URL_UNPOOLED`.
