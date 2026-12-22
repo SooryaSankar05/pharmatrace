@@ -27,6 +27,8 @@ class RateLimited extends CredentialsSignin {
 
 export const { handlers, auth, signIn, signOut } = NextAuth({
   trustHost: true,
+  // Failed logins are expected and already audited (LOGIN_FAILED); keep the server log for real errors.
+  logger: { error: (e) => { if (!(e instanceof CredentialsSignin)) console.error(e); } },
   session: { strategy: "jwt", maxAge: SESSION_MAX_AGE_S },
   pages: { signIn: "/login" },
   providers: [
