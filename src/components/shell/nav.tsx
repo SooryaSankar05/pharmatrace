@@ -29,11 +29,11 @@ export function Nav({ isAdmin, onNavigate }: { isAdmin: boolean; onNavigate?: ()
           onClick={onNavigate}
           aria-current={active ? "page" : undefined}
           className={cn(
-            "flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium text-sidebar-foreground/85 transition-colors hover:bg-sidebar-accent hover:text-sidebar-accent-foreground",
-            active && "bg-sidebar-accent text-sidebar-accent-foreground",
+            "relative flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium text-sidebar-foreground/85 transition-colors hover:bg-white/5 hover:text-white",
+            active && "bg-white/10 text-white before:absolute before:inset-y-2 before:left-0 before:w-1 before:rounded-full before:bg-sidebar-primary",
           )}
         >
-          <i.icon className="size-4" aria-hidden />
+          <i.icon className={cn("size-4", active && "text-teal-300")} aria-hidden />
           {i.label}
         </Link>
       </li>

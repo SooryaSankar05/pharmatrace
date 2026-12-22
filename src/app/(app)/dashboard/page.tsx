@@ -3,7 +3,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
 import { severityTone, StatusBadge } from "@/components/clinical/status-badge";
-import { EmptyState, PageHeader } from "@/components/page-header";
+import { EmptyState } from "@/components/page-header";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -12,17 +12,26 @@ import { patientScope } from "@/lib/data/access";
 import { isActiveOn, POLYPHARMACY_THRESHOLD } from "@/lib/data/patients";
 import { db } from "@/lib/db";
 import { fmtDate, humanise } from "@/lib/format";
+import { cn } from "@/lib/utils";
 
 export const metadata: Metadata = { title: "Dashboard – PharmaTrace" };
 
 export default function DashboardPage() {
   return (
     <div className="space-y-8">
-      <PageHeader
-        title="Dashboard"
-        description="Suspected adverse drug reaction investigations across your patients."
-        actions={<Button asChild size="lg"><Link href="/investigations/new"><Plus aria-hidden /> Start New ADR Investigation</Link></Button>}
-      />
+      <section className="relative overflow-hidden rounded-2xl bg-gradient-to-br from-[#0b2545] via-[#0f3460] to-[#0b7a72] px-6 py-8 text-white shadow-lg sm:px-8">
+        <div aria-hidden className="pointer-events-none absolute -top-24 -right-16 size-72 rounded-full bg-brand-teal/30 blur-3xl" />
+        <div className="relative flex flex-wrap items-end justify-between gap-6">
+          <div className="max-w-xl">
+            <p className="text-sm font-semibold tracking-wider text-teal-200 uppercase">PharmaTrace</p>
+            <h1 className="mt-1 text-3xl font-bold">Dashboard</h1>
+            <p className="mt-2 text-white/85">Suspected adverse drug reaction investigations across your patients.</p>
+          </div>
+          <Button asChild size="lg" variant="secondary" className="bg-white text-primary shadow-md hover:bg-white/90">
+            <Link href="/investigations/new"><Plus aria-hidden /> Start New ADR Investigation</Link>
+          </Button>
+        </div>
+      </section>
       <Suspense fallback={<div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-5">{Array.from({ length: 5 }, (_, i) => <Skeleton key={i} className="h-32" />)}</div>}>
         <Kpis />
       </Suspense>
@@ -73,10 +82,13 @@ async function Kpis() {
     <ul className="grid gap-4 sm:grid-cols-2 xl:grid-cols-5">
       {kpis.map((k) => (
         <li key={k.label}>
-          <Card className={k.alert && k.value > 0 ? "border-risk-high/40" : undefined}>
+          <Card className={cn("h-full", k.alert && k.value > 0 && "ring-risk-high/40")}>
             <CardHeader>
-              <CardDescription className="flex items-center gap-2"><k.icon className="size-4" aria-hidden />{k.label}</CardDescription>
-              <CardTitle className="flex items-center gap-2 text-3xl tabular-nums">
+              <span className={cn("mb-2 grid size-10 place-items-center rounded-xl", k.alert ? "bg-risk-high-bg text-risk-high" : "bg-accent text-brand-teal-strong")} aria-hidden>
+                <k.icon className="size-5" />
+              </span>
+              <CardDescription>{k.label}</CardDescription>
+              <CardTitle className="flex items-center gap-2 font-heading text-3xl font-bold text-primary tabular-nums">
                 {k.value}
                 {k.alert && (k.value > 0 ? <StatusBadge tone="high">Needs review</StatusBadge> : <StatusBadge tone="low">None</StatusBadge>)}
               </CardTitle>
@@ -113,7 +125,7 @@ async function RecentCases() {
         <ul className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
           {cases.map((c) => (
             <li key={c.id}>
-              <Link href={`/investigations/${c.id}/timeline`} className="block h-full rounded-xl border bg-card p-4 transition-colors hover:bg-muted/50">
+              <Link href={`/investigations/${c.id}/timeline`} className="block h-full rounded-xl border bg-card p-4 shadow-sm transition hover:border-brand-teal/40 hover:shadow-md motion-safe:hover:-translate-y-0.5">
                 <div className="flex items-center justify-between gap-2">
                   <span className="font-mono text-sm font-semibold text-primary">{c.patient.pseudoId}</span>
                   <StatusBadge tone={statusTone(c.status)}>{humanise(c.status)}</StatusBadge>
