@@ -4,16 +4,17 @@
 //   --e2e       also delete accounts created by the end-to-end tests (@e2e.pharmatrace.test)
 // SEED_ADMIN_PASSWORD sets the admin password (required outside local development; never use the default publicly).
 import "dotenv/config";
-import { hash } from "@node-rs/argon2";
+import { hash, verify } from "@node-rs/argon2";
 import { PrismaPg } from "@prisma/adapter-pg";
 import { PrismaClient, type Prisma } from "../src/lib/generated/prisma/client";
 import { demoKnowledge } from "../src/lib/knowledge/demo";
 
 const db = new PrismaClient({ adapter: new PrismaPg({ connectionString: process.env.DATABASE_URL }) });
 
+const DEFAULT_ADMIN_PASSWORD = "Admin@1234"; // documented for local use only
 const USERS = [
   { regNo: "DEMO-0001", email: "demo@pharmatrace.test", name: "Demo Pharmacist", password: "Demo@1234", role: "PHARMACIST", verificationStatus: "VERIFIED" },
-  { regNo: "ADMIN-0001", email: "admin@pharmatrace.test", name: "Administrator", password: process.env.SEED_ADMIN_PASSWORD || "Admin@1234", role: "ADMIN", verificationStatus: "VERIFIED" },
+  { regNo: "ADMIN-0001", email: "admin@pharmatrace.test", name: "Administrator", password: process.env.SEED_ADMIN_PASSWORD || DEFAULT_ADMIN_PASSWORD, role: "ADMIN", verificationStatus: "VERIFIED" },
 ] as const;
 
 export const E2E_EMAIL_DOMAIN = "@e2e.pharmatrace.test";
@@ -163,9 +164,17 @@ async function seedCase(c: Case, demoUserId: string) {
 
 async function main() {
   if (process.argv.includes("--if-empty")) {
-    if ((await db.user.count()) > 0) return console.log("Database already has users – seed skipped.");
-    // Deployed databases must never get the documented local admin password.
-    if (!process.env.SEED_ADMIN_PASSWORD) throw new Error("Set SEED_ADMIN_PASSWORD before the first deployment.");
+    // Deployed databases must never get (or keep) the documented local admin password.
+    const adminPassword = process.env.SEED_ADMIN_PASSWORD;
+    if (!adminPassword || adminPassword === DEFAULT_ADMIN_PASSWORD) throw new Error("Set SEED_ADMIN_PASSWORD to a strong, non-default value.");
+    if ((await db.user.count()) > 0) {
+      const admin = await db.user.findUnique({ where: { regNo: "ADMIN-0001" } });
+      if (admin && (await verify(admin.passwordHash, DEFAULT_ADMIN_PASSWORD))) {
+        await db.user.update({ where: { id: admin.id }, data: { passwordHash: await hash(adminPassword) } });
+        console.log("Admin still had the default password – replaced with SEED_ADMIN_PASSWORD.");
+      }
+      return console.log("Database already has users – seed skipped.");
+    }
   }
   if (process.argv.includes("--e2e")) {
     const { count } = await db.user.deleteMany({ where: { email: { endsWith: E2E_EMAIL_DOMAIN } } });
