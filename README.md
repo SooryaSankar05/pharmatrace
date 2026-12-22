@@ -60,7 +60,7 @@ and a patient with no ADR.
 |---|---|
 | `npm run dev` | Dev server |
 | `npm run typecheck` / `npm run lint` | TypeScript (strict) and ESLint |
-| `npm test` | Vitest unit tests (`lib/**/*.test.ts`) |
+| `npm test` | Vitest unit tests (`src/**/*.test.ts`) |
 | `npm run test:e2e` | Playwright tests (`e2e/`, reseeds first); run `npx playwright install chromium` once |
 | `npm run db:migrate` / `db:seed` / `db:reset` | Prisma migrations and seed |
 
