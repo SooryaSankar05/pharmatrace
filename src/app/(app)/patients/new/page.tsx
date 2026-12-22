@@ -1,3 +1,4 @@
+import { UserPlus } from "lucide-react";
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import { Stepper } from "@/components/clinical/stepper";
@@ -22,7 +23,7 @@ async function NewPatient({ searchParams }: { searchParams: PageProps<"/patients
   return (
     <div className="mx-auto max-w-4xl space-y-6">
       {flow && <Stepper current="patient" hrefs={{}} />}
-      <PageHeader title="Register patient" description="Step 1 of a new ADR investigation: the patient profile and baseline results." />
+      <PageHeader icon={UserPlus} title="Register patient" description="Step 1 of a new ADR investigation: the patient profile and baseline results." />
       <PatientForm mode="create" flow={flow} />
     </div>
   );

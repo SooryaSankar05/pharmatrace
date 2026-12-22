@@ -13,7 +13,7 @@ const TONES: Record<Tone, string> = {
 /** Colour is always paired with a visible text label. */
 export function StatusBadge({ tone, children, className }: { tone: Tone; children: React.ReactNode; className?: string }) {
   return (
-    <span className={cn("inline-flex items-center rounded-md border px-2 py-0.5 text-xs font-semibold whitespace-nowrap", TONES[tone], className)}>
+    <span className={cn("inline-flex items-center rounded-full border px-2.5 py-0.5 text-xs font-semibold whitespace-nowrap", TONES[tone], className)}>
       {children}
     </span>
   );

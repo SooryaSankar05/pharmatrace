@@ -1,3 +1,4 @@
+import { Activity } from "lucide-react";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
@@ -32,7 +33,7 @@ async function NewAdr({ params, searchParams }: PageProps<"/patients/[id]/adr/ne
   return (
     <div className="mx-auto max-w-4xl space-y-6">
       {flow && <Stepper current="adr" hrefs={patientFlowHrefs(p.id)} />}
-      <PageHeader title={<>Record suspected ADR – <span className="font-mono">{p.pseudoId}</span></>} description="Describe what happened. The investigation starts once the reaction is saved." />
+      <PageHeader icon={Activity} title={<>Record suspected ADR – <span className="font-mono">{p.pseudoId}</span></>} description="Describe what happened. The investigation starts once the reaction is saved." />
       <AdrForm
         patientId={p.id}
         adrId={null}

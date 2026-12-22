@@ -1,3 +1,4 @@
+import { FlaskConical } from "lucide-react";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
@@ -25,7 +26,7 @@ async function NewLabs({ params }: { params: PageProps<"/patients/[id]/labs/new"
   if (!p) notFound();
   return (
     <div className="mx-auto max-w-4xl space-y-6">
-      <PageHeader title={<>Add results – <span className="font-mono">{p.pseudoId}</span></>} description="One sampling date per entry. Leave unused fields empty." />
+      <PageHeader icon={FlaskConical} title={<>Add results – <span className="font-mono">{p.pseudoId}</span></>} description="One sampling date per entry. Leave unused fields empty." />
       <AddLabsForm patientId={p.id} demographics={{ ageYears: p.ageYears, sex: p.sex, weightKg: p.weightKg ?? undefined }} />
     </div>
   );

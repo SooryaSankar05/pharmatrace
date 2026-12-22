@@ -1,4 +1,4 @@
-import { ArrowRight, Plus } from "lucide-react";
+import { ArrowRight, Pill, Plus } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -38,7 +38,7 @@ async function Medications({ params, searchParams }: PageProps<"/patients/[id]/m
   return (
     <div className="space-y-6">
       {flow && <Stepper current="medications" hrefs={patientFlowHrefs(p.id)} />}
-      <PageHeader
+      <PageHeader icon={Pill}
         title={<>Medication history – <Link href={`/patients/${p.id}`} className="font-mono underline-offset-4 hover:underline">{p.pseudoId}</Link></>}
         description={
           <span className="flex flex-wrap items-center gap-2">

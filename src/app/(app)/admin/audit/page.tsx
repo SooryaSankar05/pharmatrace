@@ -1,6 +1,8 @@
+import { ScrollText } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
+import { PageHeader } from "@/components/page-header";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -15,10 +17,7 @@ const PAGE_SIZE = 50;
 export default function AuditPage({ searchParams }: PageProps<"/admin/audit">) {
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-semibold text-primary">Audit log</h1>
-        <p className="text-muted-foreground">Who viewed, created or changed which record, and when. Newest first.</p>
-      </div>
+      <PageHeader title="Audit log" icon={ScrollText} description="Who viewed, created or changed which record, and when. Newest first." />
       <Suspense fallback={<Skeleton className="h-96 w-full" />}>
         <AuditTable searchParams={searchParams} />
       </Suspense>

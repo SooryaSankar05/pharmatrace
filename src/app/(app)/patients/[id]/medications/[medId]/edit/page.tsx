@@ -1,3 +1,4 @@
+import { Pill } from "lucide-react";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
@@ -37,7 +38,7 @@ async function EditMedication({ params, searchParams }: PageProps<"/patients/[id
   return (
     <div className="mx-auto max-w-4xl space-y-6">
       {flow && <Stepper current="medications" hrefs={patientFlowHrefs(id)} />}
-      <PageHeader title={<>Edit {m.genericName} – <span className="font-mono">{m.patient.pseudoId}</span></>} />
+      <PageHeader icon={Pill} title={<>Edit {m.genericName} – <span className="font-mono">{m.patient.pseudoId}</span></>} />
       <MedicationForm patientId={id} medicationId={m.id} initial={initial} kbDrugs={kbDrugs} flow={flow} />
     </div>
   );

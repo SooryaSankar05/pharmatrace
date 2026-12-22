@@ -1,4 +1,4 @@
-import { UserPlus } from "lucide-react";
+import { FolderPlus, UserPlus } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
@@ -17,7 +17,7 @@ export default function NewInvestigationPage() {
   return (
     <div className="space-y-6">
       <Stepper current="patient" hrefs={{}} />
-      <PageHeader title="Start new ADR investigation" description="Register a new patient, or continue with an existing patient's medication history." />
+      <PageHeader icon={FolderPlus} title="Start new ADR investigation" description="Register a new patient, or continue with an existing patient's medication history." />
       <div className="grid gap-4 lg:grid-cols-[1fr_2fr]">
         <Card>
           <CardHeader>

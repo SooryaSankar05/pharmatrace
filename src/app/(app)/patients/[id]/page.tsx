@@ -1,4 +1,4 @@
-import { Activity, FlaskConical, Pencil, Pill, Plus } from "lucide-react";
+import { Activity, FlaskConical, HeartPulse, Pencil, Pill, Plus, Ruler, UserRound, type LucideIcon } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -16,6 +16,7 @@ import { assessLiver, hasLiverDisease } from "@/lib/clinical/liver";
 import { assessRenal } from "@/lib/clinical/renal";
 import { adrLocked, getPatientFull, isActiveOn, POLYPHARMACY_THRESHOLD, toCtx } from "@/lib/data/patients";
 import { fmtDate, humanise } from "@/lib/format";
+import { cn } from "@/lib/utils";
 import { DeleteLab } from "./delete-lab";
 import { startInvestigation } from "../../investigations/actions";
 
@@ -31,6 +32,29 @@ export default function PatientPage({ params }: PageProps<"/patients/[id]">) {
 
 const flag = (l: { value: number; refLow: number | null; refHigh: number | null }) =>
   l.refHigh != null && l.value > l.refHigh ? <StatusBadge tone="high">High</StatusBadge> : l.refLow != null && l.value < l.refLow ? <StatusBadge tone="moderate">Low</StatusBadge> : null;
+const abnormal = (l: { value: number; refLow: number | null; refHigh: number | null }) => (l.refHigh != null && l.value > l.refHigh) || (l.refLow != null && l.value < l.refLow);
+const EDGE = { high: "border-l-risk-high", moderate: "border-l-amber-500", low: "border-l-risk-low", unknown: "border-l-risk-unknown" } as const;
+
+function SectionTitle({ id, icon: Icon, children }: { id: string; icon: LucideIcon; children: React.ReactNode }) {
+  return (
+    <h2 id={id} className="flex items-center gap-2 text-lg font-semibold text-primary">
+      <span className="grid size-8 place-items-center rounded-lg bg-accent text-brand-teal-strong" aria-hidden><Icon className="size-4" /></span>
+      {children}
+    </h2>
+  );
+}
+
+function Stat({ icon: Icon, label, value, extra }: { icon: LucideIcon; label: string; value: React.ReactNode; extra?: React.ReactNode }) {
+  return (
+    <li className="flex items-center gap-3 rounded-xl border bg-card p-3 shadow-sm">
+      <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-accent text-brand-teal-strong" aria-hidden><Icon className="size-5" /></span>
+      <div className="min-w-0">
+        <p className="text-xs text-muted-foreground">{label}</p>
+        <p className="flex flex-wrap items-center gap-2 font-heading font-semibold text-primary">{value}{extra}</p>
+      </div>
+    </li>
+  );
+}
 const range = (l: { refLow: number | null; refHigh: number | null }) => (l.refLow == null && l.refHigh == null ? "—" : `${l.refLow ?? ""}–${l.refHigh ?? ""}`);
 
 async function Patient({ params }: { params: PageProps<"/patients/[id]">["params"] }) {
@@ -49,6 +73,7 @@ async function Patient({ params }: { params: PageProps<"/patients/[id]">["params
     <div className="space-y-6">
       <PageHeader
         title={<span className="font-mono">{p.pseudoId}</span>}
+        icon={UserRound}
         description={`${p.ageYears} years · ${p.sex === "FEMALE" ? "Female" : "Male"} · ${p.weightKg ? `${p.weightKg} kg` : "weight not recorded"} · ${p.heightCm ? `${p.heightCm} cm` : "height not recorded"}`}
         actions={
           <>
@@ -60,8 +85,15 @@ async function Patient({ params }: { params: PageProps<"/patients/[id]">["params
         }
       />
 
+      <ul aria-label="Patient summary" className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+        <Stat icon={UserRound} label="Age / sex" value={`${p.ageYears} y · ${p.sex === "FEMALE" ? "Female" : "Male"}`} />
+        <Stat icon={Ruler} label="Weight / height" value={`${p.weightKg ? `${p.weightKg} kg` : "—"} · ${p.heightCm ? `${p.heightCm} cm` : "—"}`} />
+        <Stat icon={Pill} label="Active medicines" value={`${active.length} of ${p.medications.length}`} extra={active.length >= POLYPHARMACY_THRESHOLD && <StatusBadge tone="moderate">Polypharmacy</StatusBadge>} />
+        <Stat icon={HeartPulse} label="ADRs · lab results" value={`${p.adrEvents.length} · ${p.labs.length}`} extra={p.labs.some(abnormal) && <StatusBadge tone="high">Abnormal labs</StatusBadge>} />
+      </ul>
+
       <section aria-labelledby="adr-heading" className="space-y-3">
-        <h2 id="adr-heading" className="text-lg font-semibold text-primary">Adverse drug reactions</h2>
+        <SectionTitle id="adr-heading" icon={Activity}>Adverse drug reactions</SectionTitle>
         {p.adrEvents.length === 0 ? (
           <EmptyState icon={<Activity className="size-8" />} title="No reactions recorded">
             <Link href={`/patients/${p.id}/adr/new`} className="font-medium text-brand-teal-strong underline">Record a suspected ADR</Link>
@@ -73,7 +105,7 @@ async function Patient({ params }: { params: PageProps<"/patients/[id]">["params
               const serious = (a.seriousness as string[]).length > 0;
               return (
                 <li key={a.id}>
-                  <Card size="sm">
+                  <Card size="sm" className={cn("h-full border-l-4", EDGE[severityTone(a.severity)])}>
                     <CardHeader>
                       <CardTitle className="flex flex-wrap items-center gap-2">
                         {a.reactionName}
@@ -132,7 +164,7 @@ async function Patient({ params }: { params: PageProps<"/patients/[id]">["params
 
       <section id="labs" aria-labelledby="labs-heading" className="space-y-3">
         <div className="flex items-center justify-between gap-2">
-          <h2 id="labs-heading" className="text-lg font-semibold text-primary">Laboratory results</h2>
+          <SectionTitle id="labs-heading" icon={FlaskConical}>Laboratory results</SectionTitle>
           <Button asChild size="sm" variant="outline"><Link href={`/patients/${p.id}/labs/new`}><Plus aria-hidden /> Add results</Link></Button>
         </div>
         {p.labs.length === 0 ? (
@@ -147,7 +179,7 @@ async function Patient({ params }: { params: PageProps<"/patients/[id]">["params
                   </TableHeader>
                   <TableBody>
                     {p.labs.map((l) => (
-                      <TableRow key={l.id}>
+                      <TableRow key={l.id} className={abnormal(l) ? "bg-risk-high-bg/40" : undefined}>
                         <TableCell>{fmtDate(l.takenAt)}</TableCell>
                         <TableCell>{l.name}</TableCell>
                         <TableCell className="font-medium">{l.value} {l.unit}</TableCell>
@@ -162,7 +194,7 @@ async function Patient({ params }: { params: PageProps<"/patients/[id]">["params
             </Card>
             <ul className="space-y-2 md:hidden">
               {p.labs.map((l) => (
-                <li key={l.id} className="flex items-center justify-between gap-2 rounded-lg border p-3 text-sm">
+                <li key={l.id} className={cn("flex items-center justify-between gap-2 rounded-lg border bg-card p-3 text-sm", abnormal(l) && "border-risk-high/30 bg-risk-high-bg/40")}>
                   <div>
                     <p className="font-medium">{l.name}: {l.value} {l.unit} {flag(l)}</p>
                     <p className="text-muted-foreground">{fmtDate(l.takenAt)} · ref {range(l)}</p>

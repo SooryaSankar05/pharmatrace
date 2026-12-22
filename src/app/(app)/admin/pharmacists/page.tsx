@@ -1,6 +1,8 @@
+import { ShieldCheck } from "lucide-react";
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import { StatusBadge, type Tone } from "@/components/clinical/status-badge";
+import { PageHeader } from "@/components/page-header";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -17,10 +19,7 @@ const ORDER = { PENDING: 0, VERIFIED: 1, SUSPENDED: 2 } as const;
 export default function PharmacistsPage() {
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-semibold text-primary">Pharmacist verification</h1>
-        <p className="text-muted-foreground">Only verified pharmacists can open patient records. Suspending an account signs it out immediately.</p>
-      </div>
+      <PageHeader title="Pharmacist verification" icon={ShieldCheck} description="Only verified pharmacists can open patient records. Suspending an account signs it out immediately." />
       <Suspense fallback={<Skeleton className="h-64 w-full" />}>
         <PharmacistList />
       </Suspense>

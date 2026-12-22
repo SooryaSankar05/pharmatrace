@@ -1,3 +1,4 @@
+import { UserPen } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -32,7 +33,7 @@ async function EditPatient({ params, searchParams }: PageProps<"/patients/[id]/e
   return (
     <div className="mx-auto max-w-4xl space-y-6">
       {flow && <Stepper current="patient" hrefs={patientFlowHrefs(p.id)} />}
-      <PageHeader
+      <PageHeader icon={UserPen}
         title={<>Edit <span className="font-mono">{p.pseudoId}</span></>}
         description={<>Profile, conditions and allergies. Lab results are added from the <Link className="underline" href={`/patients/${p.id}#labs`}>patient page</Link>.</>}
       />

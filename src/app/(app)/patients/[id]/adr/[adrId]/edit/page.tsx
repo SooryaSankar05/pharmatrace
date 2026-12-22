@@ -1,3 +1,4 @@
+import { Activity } from "lucide-react";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
@@ -43,7 +44,7 @@ async function EditAdr({ params }: PageProps<"/patients/[id]/adr/[adrId]/edit">)
   };
   return (
     <div className="mx-auto max-w-4xl space-y-6">
-      <PageHeader title={<>Edit reaction – <span className="font-mono">{a.patient.pseudoId}</span></>} />
+      <PageHeader icon={Activity} title={<>Edit reaction – <span className="font-mono">{a.patient.pseudoId}</span></>} />
       {adrLocked(a) ? (
         <Alert><AlertDescription>This reaction belongs to a finalised investigation and is locked. Start a new investigation to record changes.</AlertDescription></Alert>
       ) : (

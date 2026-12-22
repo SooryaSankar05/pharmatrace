@@ -1,4 +1,4 @@
-import { FolderOpen, Plus } from "lucide-react";
+import { FolderOpen, FolderSearch, Plus } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
@@ -15,10 +15,12 @@ import { fmtDate, humanise } from "@/lib/format";
 
 export const metadata: Metadata = { title: "Investigations – PharmaTrace" };
 
+const statusTone = (s: string) => (s === "FINALISED" ? "low" : s === "AWAITING_REVIEW" ? "moderate" : "unknown") as "low" | "moderate" | "unknown";
+
 export default function InvestigationsPage() {
   return (
     <div className="space-y-6">
-      <PageHeader title="Investigations" actions={<Button asChild><Link href="/investigations/new"><Plus aria-hidden /> Start New ADR Investigation</Link></Button>} />
+      <PageHeader title="Investigations" icon={FolderSearch} description="Every ADR investigation across your patients, most recently updated first." actions={<Button asChild><Link href="/investigations/new"><Plus aria-hidden /> Start New ADR Investigation</Link></Button>} />
       <Suspense fallback={<Skeleton className="h-80 w-full" />}><List /></Suspense>
     </div>
   );
@@ -33,6 +35,8 @@ async function List() {
   });
   if (!rows.length) return <EmptyState icon={<FolderOpen className="size-8" />} title="No investigations yet" />;
   const report = (r?: { version: number; status: string }) => (r ? `v${r.version} ${humanise(r.status)}` : "None");
+  const reportBadge = (r?: { version: number; status: string }) =>
+    r ? <StatusBadge tone={r.status === "FINALISED" ? "low" : "unknown"}>{report(r)}</StatusBadge> : <span className="text-muted-foreground">None</span>;
   return (
     <>
       <Card className="hidden md:block">
@@ -44,12 +48,12 @@ async function List() {
             <TableBody>
               {rows.map((r) => (
                 <TableRow key={r.id}>
-                  <TableCell className="font-mono">{r.patient.pseudoId}</TableCell>
+                  <TableCell><span className="inline-flex rounded-full bg-accent px-2.5 py-1 font-mono font-semibold text-primary">{r.patient.pseudoId}</span></TableCell>
                   <TableCell><Link href={`/investigations/${r.id}/timeline`} className="font-medium text-primary underline-offset-4 hover:underline">{r.adrEvent.reactionName}</Link></TableCell>
                   <TableCell><StatusBadge tone={severityTone(r.adrEvent.severity)}>{humanise(r.adrEvent.severity)}</StatusBadge></TableCell>
                   <TableCell>{fmtDate(r.adrEvent.onsetDate)}</TableCell>
-                  <TableCell>{humanise(r.status)}</TableCell>
-                  <TableCell>{report(r.reports[0])}</TableCell>
+                  <TableCell><StatusBadge tone={statusTone(r.status)}>{humanise(r.status)}</StatusBadge></TableCell>
+                  <TableCell>{reportBadge(r.reports[0])}</TableCell>
                   <TableCell>{fmtDate(r.updatedAt)}</TableCell>
                 </TableRow>
               ))}
@@ -60,7 +64,7 @@ async function List() {
       <ul className="space-y-3 md:hidden">
         {rows.map((r) => (
           <li key={r.id}>
-            <Link href={`/investigations/${r.id}/timeline`} className="block rounded-xl border bg-card p-4">
+            <Link href={`/investigations/${r.id}/timeline`} className="block rounded-xl border bg-card p-4 shadow-sm transition hover:border-brand-teal/40 hover:shadow-md">
               <p className="font-medium">{r.adrEvent.reactionName}</p>
               <p className="text-sm text-muted-foreground"><span className="font-mono">{r.patient.pseudoId}</span> · {humanise(r.status)} · report {report(r.reports[0])}</p>
             </Link>
