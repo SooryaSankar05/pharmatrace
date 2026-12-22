@@ -137,9 +137,15 @@ export type ReportSnapshot = ReturnType<typeof buildSnapshot>;
 
 /** Same clinical content? Ignores report metadata (number, timestamps, author) and the final block. */
 export function sameContent(a: ReportSnapshot, b: ReportSnapshot) {
-  const body = (s: ReportSnapshot) => JSON.stringify({ ...s, meta: null, final: null });
+  const body = (s: ReportSnapshot) => canonical({ ...s, meta: null, final: null });
   return body(a) === body(b);
 }
+
+// Postgres jsonb does not keep object key order, so compare with keys sorted.
+const canonical = (v: unknown): string =>
+  Array.isArray(v) ? `[${v.map(canonical).join(",")}]`
+  : v && typeof v === "object" ? `{${Object.keys(v).sort().map((k) => `${JSON.stringify(k)}:${canonical((v as Record<string, unknown>)[k])}`).join(",")}}`
+  : JSON.stringify(v) ?? "null";
 
 /** The reviewed draft, unchanged apart from status and the pharmacist's attested assessment. */
 export function finaliseSnapshot(draft: ReportSnapshot, f: NonNullable<ReportInput["final"]>): ReportSnapshot {

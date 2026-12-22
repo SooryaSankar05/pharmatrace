@@ -5,11 +5,11 @@
 // SEED_ADMIN_PASSWORD sets the admin password (required outside local development; never use the default publicly).
 import "dotenv/config";
 import { hash } from "@node-rs/argon2";
-import { PrismaBetterSqlite3 } from "@prisma/adapter-better-sqlite3";
+import { PrismaPg } from "@prisma/adapter-pg";
 import { PrismaClient, type Prisma } from "../src/lib/generated/prisma/client";
 import { demoKnowledge } from "../src/lib/knowledge/demo";
 
-const db = new PrismaClient({ adapter: new PrismaBetterSqlite3({ url: process.env.DATABASE_URL ?? "file:./dev.db" }) });
+const db = new PrismaClient({ adapter: new PrismaPg({ connectionString: process.env.DATABASE_URL }) });
 
 const USERS = [
   { regNo: "DEMO-0001", email: "demo@pharmatrace.test", name: "Demo Pharmacist", password: "Demo@1234", role: "PHARMACIST", verificationStatus: "VERIFIED" },
@@ -162,9 +162,10 @@ async function seedCase(c: Case, demoUserId: string) {
 }
 
 async function main() {
-  if (process.argv.includes("--if-empty") && (await db.user.count()) > 0) {
-    console.log("Database already has users – seed skipped.");
-    return;
+  if (process.argv.includes("--if-empty")) {
+    if ((await db.user.count()) > 0) return console.log("Database already has users – seed skipped.");
+    // Deployed databases must never get the documented local admin password.
+    if (!process.env.SEED_ADMIN_PASSWORD) throw new Error("Set SEED_ADMIN_PASSWORD before the first deployment.");
   }
   if (process.argv.includes("--e2e")) {
     const { count } = await db.user.deleteMany({ where: { email: { endsWith: E2E_EMAIL_DOMAIN } } });

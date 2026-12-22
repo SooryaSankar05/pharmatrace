@@ -56,7 +56,10 @@ describe("report snapshot", () => {
   });
 
   it("finalises the reviewed draft unchanged and detects changed case data", () => {
-    const stored = JSON.parse(JSON.stringify(snap)) as ReportSnapshot; // as read back from the database
+    // As read back from Postgres jsonb, which reorders object keys.
+    const reorder = (v: unknown): unknown =>
+      Array.isArray(v) ? v.map(reorder) : v && typeof v === "object" ? Object.fromEntries(Object.entries(v).reverse().map(([k, x]) => [k, reorder(x)])) : v;
+    const stored = reorder(JSON.parse(JSON.stringify(snap))) as ReportSnapshot;
     const regenerated = { ...snap, meta: { ...snap.meta, generatedAt: "later", preparedBy: "Someone else" } };
     expect(sameContent(stored, regenerated)).toBe(true);
     expect(sameContent(stored, { ...snap, adr: { ...snap.adr, severity: "Moderate" } })).toBe(false);

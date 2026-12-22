@@ -1,6 +1,4 @@
 // PharmaTrace data model.
-// To move to PostgreSQL: set provider = "postgresql", point DATABASE_URL at Postgres,
-// and swap the driver adapter in lib/db.ts (see README).
 
 generator client {
   provider = "prisma-client"
@@ -8,7 +6,7 @@ generator client {
 }
 
 datasource db {
-  provider = "sqlite"
+  provider = "postgresql"
 }
 
 // ───────────── Enums ─────────────

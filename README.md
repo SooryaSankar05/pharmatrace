@@ -10,11 +10,13 @@ and a report is only finalised after the pharmacist writes their own assessment,
 
 ## Setup
 
-Requires Node.js 20+ (developed on Node 26) and npm 11+.
+Requires Node.js 20+ (developed on Node 26), npm 11+ and a PostgreSQL database. A free
+[Neon](https://neon.tech) project works: use a separate **dev branch** for local work, never the production
+branch (the e2e tests reseed the database).
 
 ```bash
 npm install                 # also runs `prisma generate`
-cp .env.example .env        # then set AUTH_SECRET
+cp .env.example .env        # then set DATABASE_URL, DATABASE_URL_UNPOOLED and AUTH_SECRET
 npm run setup               # apply migrations + seed demo users and synthetic patients
 npm run dev                 # http://localhost:3000
 ```
@@ -26,7 +28,8 @@ npm 11 blocks dependency install scripts until approved. If `npm install` warns 
 
 | Variable | Required | Purpose |
 |---|---|---|
-| `DATABASE_URL` | yes | `file:./dev.db` for SQLite; a `postgresql://` URL after switching (below) |
+| `DATABASE_URL` | yes | Pooled Postgres URL used by the app |
+| `DATABASE_URL_UNPOOLED` | recommended | Direct Postgres URL used by Prisma migrations (falls back to `DATABASE_URL`) |
 | `AUTH_SECRET` | yes | Auth.js signing secret – generate with `npx auth secret` |
 | `APP_URL` | yes | Base URL for password-reset links |
 | `RESEND_API_KEY`, `EMAIL_FROM` | production | Send password-reset emails through the [Resend](https://resend.com) HTTP API. `EMAIL_FROM` must use a domain verified in Resend. Without them, development logs the link to the server console and production sends nothing (and logs an error). |
@@ -106,11 +109,13 @@ scripts/                  maintenance scripts (FDA label snapshot fetcher)
   expired sessions and old attempt rows are purged at each sign-in; Auth.js CSRF protection plus Next.js same-origin checks on server
   actions; append-only audit log (logins, views, edits, overrides, finalisation, exports).
 
-### Switching to PostgreSQL
+### Deploying (Vercel + Neon)
 
-1. In `prisma/schema.prisma` set `provider = "postgresql"`.
-2. `npm install @prisma/adapter-pg` and use `PrismaPg` in place of `PrismaBetterSqlite3` in `src/lib/db.ts`.
-3. Point `DATABASE_URL` at Postgres, delete `prisma/migrations`, run `npx prisma migrate dev --name init`.
+1. Import the GitHub repository in Vercel.
+2. In the project's **Storage** tab add a Neon database; it sets `DATABASE_URL` and `DATABASE_URL_UNPOOLED`.
+3. Add `AUTH_SECRET`, `SEED_ADMIN_PASSWORD`, `APP_URL` (the deployed URL), `RESEND_API_KEY` and `EMAIL_FROM`.
+4. Deploy. `npm run vercel-build` applies migrations, seeds the demo users and patients only if the database
+   has no users yet, then builds.
 
 ## Clinical data limitations
 
