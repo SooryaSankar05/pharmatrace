@@ -32,7 +32,7 @@ export default function DashboardPage() {
           </Button>
         </div>
       </section>
-      <Suspense fallback={<div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-5">{Array.from({ length: 5 }, (_, i) => <Skeleton key={i} className="h-32" />)}</div>}>
+      <Suspense fallback={<div className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-5">{Array.from({ length: 5 }, (_, i) => <Skeleton key={i} className="h-32" />)}</div>}>
         <Kpis />
       </Suspense>
       <Suspense fallback={<Skeleton className="h-64 w-full" />}>
@@ -79,9 +79,9 @@ async function Kpis() {
     { label: "High-priority alerts", value: high, icon: AlertTriangle, note: "Serious or severe reactions without a finalised report", alert: true },
   ];
   return (
-    <ul className="grid gap-4 sm:grid-cols-2 xl:grid-cols-5">
+    <ul className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-5">
       {kpis.map((k) => (
-        <li key={k.label}>
+        <li key={k.label} className={k.alert ? "col-span-2 xl:col-span-1" : undefined}>
           <Card className={cn("h-full", k.alert && k.value > 0 && "ring-risk-high/40")}>
             <CardHeader>
               <span className={cn("mb-2 grid size-10 place-items-center rounded-xl", k.alert ? "bg-risk-high-bg text-risk-high" : "bg-accent text-brand-teal-strong")} aria-hidden>

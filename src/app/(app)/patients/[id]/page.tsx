@@ -47,7 +47,7 @@ function SectionTitle({ id, icon: Icon, children }: { id: string; icon: LucideIc
 function Stat({ icon: Icon, label, value, extra }: { icon: LucideIcon; label: string; value: React.ReactNode; extra?: React.ReactNode }) {
   return (
     <li className="flex items-center gap-3 rounded-xl border bg-card p-3 shadow-sm">
-      <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-accent text-brand-teal-strong" aria-hidden><Icon className="size-5" /></span>
+      <span className="hidden size-10 shrink-0 place-items-center rounded-xl bg-accent text-brand-teal-strong sm:grid" aria-hidden><Icon className="size-5" /></span>
       <div className="min-w-0">
         <p className="text-xs text-muted-foreground">{label}</p>
         <p className="flex flex-wrap items-center gap-2 font-heading font-semibold text-primary">{value}{extra}</p>
@@ -85,7 +85,7 @@ async function Patient({ params }: { params: PageProps<"/patients/[id]">["params
         }
       />
 
-      <ul aria-label="Patient summary" className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+      <ul aria-label="Patient summary" className="grid grid-cols-2 gap-3 xl:grid-cols-4">
         <Stat icon={UserRound} label="Age / sex" value={`${p.ageYears} y · ${p.sex === "FEMALE" ? "Female" : "Male"}`} />
         <Stat icon={Ruler} label="Weight / height" value={`${p.weightKg ? `${p.weightKg} kg` : "—"} · ${p.heightCm ? `${p.heightCm} cm` : "—"}`} />
         <Stat icon={Pill} label="Active medicines" value={`${active.length} of ${p.medications.length}`} extra={active.length >= POLYPHARMACY_THRESHOLD && <StatusBadge tone="moderate">Polypharmacy</StatusBadge>} />

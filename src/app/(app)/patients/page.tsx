@@ -57,7 +57,7 @@ async function PatientList({ searchParams }: { searchParams: PageProps<"/patient
           <Input id="q" name="q" defaultValue={q} placeholder="Search patient ID" className="pl-9" />
         </div>
         <Button type="submit" variant="outline">Search</Button>
-        <span className="ml-auto px-2 text-sm text-muted-foreground">{rows.length} patient{rows.length === 1 ? "" : "s"}</span>
+        <span className="ml-auto hidden px-2 text-sm text-muted-foreground sm:inline">{rows.length} patient{rows.length === 1 ? "" : "s"}</span>
       </form>
       {rows.length === 0 ? (
         <EmptyState icon={<Users className="size-8" />} title={q ? `No patients match “${q}”` : "No patients yet"}>

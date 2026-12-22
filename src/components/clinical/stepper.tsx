@@ -1,6 +1,7 @@
 import { Check } from "lucide-react";
 import Link from "next/link";
 import { cn } from "@/lib/utils";
+import { CenterCurrentStep } from "./center-current-step";
 
 export const STEPS = [
   { key: "patient", label: "Patient registration" },
@@ -64,6 +65,7 @@ export function Stepper({ current, hrefs }: { current: StepKey; hrefs: Partial<R
           );
         })}
       </ol>
+      <CenterCurrentStep />
     </nav>
   );
 }
